@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { X, Plus, ChevronLeft, ChevronRight, Trash2, Eye } from 'lucide-react'
+import { API_URL } from '../lib/api'
+
+const BG_COLORS = [
+  '#1a1a2e', '#16213e', '#0f3460', '#533483',
+  '#2d6a4f', '#1b4332', '#6b2737', '#3d405b',
+  '#264653', '#2a9d8f', '#e76f51', '#f4a261',
+]
+
+function absoluteUrl(url) {
+  if (!url) return ''
+  if (url.startsWith('http')) return url
+  return `${API_URL}${url}`
+}
+
+function timeAgo(date) {
+  const diff = Date.now() - new Date(date).getTime()
+  const h = Math.floor(diff / 3600000)
+  const m = Math.floor((diff % 3600000) / 60000)
+  if (h > 0) return `${h}h ago`
+  if (m > 0) return `${m}m ago`
+  return 'Just now'
+}
+
+function timeLeft(expiresAt) {
+  const diff = new Date(expiresAt).getTime() - Date.now()
+  if (diff <= 0) return 'Expired'
+  const h = Math.floor(diff / 3600000)
+  const m = Math.floor((diff % 3600000) / 60000)
+  return h > 0 ? `${h}h left` : `${m}m left`
+}
+
+// ── Status Ring (avatar wrapper) ─────────────────────────────────────────────
+export function StatusRing({ hasUnviewed, hasAny, children, onClick }) {
+  if (!hasAny) return children
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative rounded-2xl p-0.5 cursor-pointer transition-all hover:scale-105 ${
+        hasUnviewed
+          ? 'bg-gradient-to-br from-[var(--accent)] via-purple-500 to-pink-500 shadow-[0_0_12px_var(--accent-glow)]'
+          : 'bg-gradient-to-br from-gray-500 to-gray-600'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+// ── Status Viewer ─────────────────────────────────────────────────────────────
+export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialGroup = 0 }) {
+  const [groupIdx, setGroupIdx] = useState(initialGroup)
+  const [statusIdx, setStatusIdx] = useState(0)
+  const [progress, setProgress] = useState(0)
+  const timerRef = useRef(null)
+  const DURATION = 5000
+
+  const group = groups[groupIdx]
+  const status = group?.statuses[statusIdx]
+  const isOwn = group?.userId === myId
+
+  const advance = useCallback(() => {
+    if (statusIdx < group.statuses.length - 1) {
+      setStatusIdx(i => i + 1)
+      setProgress(0)
+    } else if (groupIdx < groups.length - 1) {
+      setGroupIdx(g => g + 1)
+      setStatusIdx(0)
+      setProgress(0)
+    } else {
+      onClose()
+    }
+  }, [statusIdx, groupIdx, group, groups, onClose])
+
+  useEffect(() => {
+    if (!status) return
+    onView?.(status.id)
+    setProgress(0)
+    const start = Date.now()
+    timerRef.current = setInterval(() => {
+      const elapsed = Date.now() - start
+      const pct = Math.min((elapsed / DURATION) * 100, 100)
+      setProgress(pct)
+      if (pct >= 100) {
+        clearInterval(timerRef.current)
+        advance()
+      }
+    }, 50)
+    return () => clearInterval(timerRef.current)
+  }, [status?.id, groupIdx, statusIdx]) // eslint-disable-line
+
+  if (!group || !status) return null
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm" onClick={onClose}>
+      <div className="relative w-full max-w-sm h-[85vh] max-h-[700px] rounded-3xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+        {/* Progress bars */}
+        <div className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
+          {group.statuses.map((s, i) => (
+            <div key={s.id} className="flex-1 h-0.5 bg-white/30 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-white rounded-full transition-none"
+                style={{ width: i < statusIdx ? '100%' : i === statusIdx ? `${progress}%` : '0%' }}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Header */}
+        <div className="absolute top-6 left-0 right-0 z-20 flex items-center justify-between px-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white font-bold text-sm">
+              {group.username.slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div className="text-white font-semibold text-sm">{group.username}</div>
+              <div className="text-white/60 text-xs">{timeAgo(status.createdAt)} · {timeLeft(status.expiresAt)}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {isOwn && (
+              <div className="flex items-center gap-1 text-white/70 text-xs">
+                <Eye className="w-3.5 h-3.5" />
+                <span>{status.viewCount}</span>
+              </div>
+            )}
+            {isOwn && (
+              <button
+                type="button"
+                onClick={() => onDelete?.(status.id)}
+                className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 hover:bg-red-500/40 transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="w-full h-full flex items-center justify-center" style={{ background: status.type === 'text' ? status.bgColor : '#000' }}>
+          {status.type === 'text' && (
+            <div className="px-8 text-center">
+              <p className="text-white text-2xl font-bold leading-relaxed">{status.content}</p>
+            </div>
+          )}
+          {status.type === 'image' && (
+            <img src={absoluteUrl(status.content)} alt="" className="w-full h-full object-contain" />
+          )}
+          {status.type === 'video' && (
+            <video src={absoluteUrl(status.content)} autoPlay muted loop className="w-full h-full object-contain" />
+          )}
+        </div>
+
+        {/* Caption */}
+        {status.caption && (
+          <div className="absolute bottom-0 left-0 right-0 z-20 px-6 py-4 bg-gradient-to-t from-black/80 to-transparent">
+            <p className="text-white text-sm font-medium">{status.caption}</p>
+          </div>
+        )}
+
+        {/* Navigation */}
+        <button
+          type="button"
+          className="absolute left-0 top-0 bottom-0 w-1/3 z-10"
+          onClick={() => {
+            if (statusIdx > 0) { setStatusIdx(i => i - 1); setProgress(0) }
+            else if (groupIdx > 0) { setGroupIdx(g => g - 1); setStatusIdx(0); setProgress(0) }
+          }}
+        />
+        <button
+          type="button"
+          className="absolute right-0 top-0 bottom-0 w-1/3 z-10"
+          onClick={advance}
+        />
+
+        {/* Group navigation arrows */}
+        {groupIdx > 0 && (
+          <button type="button" onClick={() => { setGroupIdx(g => g - 1); setStatusIdx(0); setProgress(0) }}
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-all">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        )}
+        {groupIdx < groups.length - 1 && (
+          <button type="button" onClick={() => { setGroupIdx(g => g + 1); setStatusIdx(0); setProgress(0) }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-all">
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Status Creator ────────────────────────────────────────────────────────────
+export function StatusCreator({ onClose, onPost, api }) {
+  const [type, setType] = useState('text')
+  const [text, setText] = useState('')
+  const [caption, setCaption] = useState('')
+  const [bgColor, setBgColor] = useState(BG_COLORS[0])
+  const [fileUrl, setFileUrl] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef(null)
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await api.post('/uploads', form)
+      setFileUrl(res.data.file.url)
+      setType(file.type.startsWith('video/') ? 'video' : 'image')
+    } catch {
+      // ignore
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function handlePost() {
+    const content = type === 'text' ? text.trim() : fileUrl
+    if (!content) return
+    await onPost({ type, content, caption: caption.trim(), bgColor })
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={onClose}>
+      <div className="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-[var(--border)] bg-[var(--bg-elevated)]" onClick={e => e.stopPropagation()}>
+        {/* Preview */}
+        <div className="h-64 flex items-center justify-center relative" style={{ background: type === 'text' ? bgColor : '#111' }}>
+          {type === 'text' && (
+            <p className="text-white text-xl font-bold px-8 text-center">{text || 'Your status text...'}</p>
+          )}
+          {type === 'image' && fileUrl && (
+            <img src={absoluteUrl(fileUrl)} alt="" className="w-full h-full object-contain" />
+          )}
+          {type === 'video' && fileUrl && (
+            <video src={absoluteUrl(fileUrl)} muted loop autoPlay className="w-full h-full object-contain" />
+          )}
+          {uploading && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+              <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
+          <button type="button" onClick={onClose} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {/* Type tabs */}
+          <div className="flex gap-2">
+            {['text', 'image', 'video'].map(t => (
+              <button key={t} type="button" onClick={() => setType(t)}
+                className={`flex-1 py-2 rounded-2xl text-xs font-semibold capitalize transition-all ${type === t ? 'bg-[var(--accent)] text-white' : 'bg-[var(--input-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {type === 'text' ? (
+            <>
+              <textarea
+                value={text}
+                onChange={e => setText(e.target.value)}
+                placeholder="What's on your mind?"
+                maxLength={200}
+                rows={3}
+                className="w-full bg-[var(--input-bg)] rounded-2xl px-4 py-3 text-sm font-medium border border-[var(--border)] focus:border-[var(--accent)] outline-none resize-none transition-all"
+              />
+              <div className="flex flex-wrap gap-2">
+                {BG_COLORS.map(c => (
+                  <button key={c} type="button" onClick={() => setBgColor(c)}
+                    className={`w-7 h-7 rounded-xl transition-all ${bgColor === c ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-elevated)] scale-110' : 'hover:scale-105'}`}
+                    style={{ background: c }} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => fileRef.current?.click()}
+                className="w-full h-12 rounded-2xl border-2 border-dashed border-[var(--border)] flex items-center justify-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-all cursor-pointer">
+                <Plus className="w-4 h-4" />
+                {fileUrl ? 'Change file' : `Upload ${type}`}
+              </button>
+              <input ref={fileRef} type="file" accept={type === 'image' ? 'image/*' : 'video/*'} className="hidden" onChange={handleFileChange} />
+              <input value={caption} onChange={e => setCaption(e.target.value)} placeholder="Add a caption..."
+                className="w-full h-11 bg-[var(--input-bg)] rounded-2xl px-4 text-sm font-medium border border-[var(--border)] focus:border-[var(--accent)] outline-none transition-all" />
+            </>
+          )}
+
+          <button type="button" onClick={handlePost}
+            disabled={type === 'text' ? !text.trim() : !fileUrl}
+            className="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm shadow-lg hover:bg-[var(--accent-hover)] active:scale-95 transition-all disabled:opacity-30 cursor-pointer">
+            Post status
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
