@@ -60,6 +60,7 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
   const group = groups[groupIdx]
   const status = group?.statuses[statusIdx]
   const isOwn = group?.userId === myId
+  const viewers = status?.viewers || []
 
   const advance = useCallback(() => {
     if (statusIdx < group.statuses.length - 1) {
@@ -160,6 +161,25 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
         {status.caption && (
           <div className="absolute bottom-0 left-0 right-0 z-20 px-6 py-4 bg-gradient-to-t from-black/80 to-transparent">
             <p className="text-white text-sm font-medium">{status.caption}</p>
+          </div>
+        )}
+
+        {isOwn && (
+          <div className="absolute left-4 right-4 bottom-4 z-30 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 px-4 py-3 text-white">
+            <div className="flex items-center justify-between gap-3 text-xs font-semibold">
+              <span className="flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                Seen by
+              </span>
+              <span>{viewers.length}</span>
+            </div>
+            <div className="mt-2 max-h-20 overflow-y-auto text-xs text-white/75">
+              {viewers.length > 0 ? viewers.map((viewer) => (
+                <div key={viewer.id} className="py-0.5 truncate">{viewer.username}</div>
+              )) : (
+                <div className="py-0.5 italic">No views yet</div>
+              )}
+            </div>
           </div>
         )}
 
