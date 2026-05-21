@@ -1530,14 +1530,31 @@ export function ChatPage() {
                   online={dmPartner ? partnerPresence?.online : null}
                   hasStatus={dmPartner ? userHasStatus(dmPartner.id) : false}
                   hasUnviewedStatus={dmPartner ? userHasUnviewed(dmPartner.id) : false}
-                  onClick={(e) => handleAvatarActivate(e, {
-                    src: activeAvatar,
-                    name: conversationTitle(active, user?.id),
-                    userId: dmPartner?.id,
-                  })}
+                  onClick={(e) => {
+                    if (active.type === 'group') {
+                      setShowGroupInfo(true)
+                    } else {
+                      handleAvatarActivate(e, {
+                        src: activeAvatar,
+                        name: conversationTitle(active, user?.id),
+                        userId: dmPartner?.id,
+                      })
+                    }
+                  }}
                 />
                 <div className="min-w-0">
-                  <h2 className="font-semibold text-base tracking-tight truncate">{conversationTitle(active, user?.id)}</h2>
+                  {active.type === 'group' ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowGroupInfo(true)}
+                      className="block max-w-full font-semibold text-base tracking-tight truncate hover:text-[var(--accent)] transition-colors cursor-pointer text-left"
+                      title="Open group info"
+                    >
+                      {conversationTitle(active, user?.id)}
+                    </button>
+                  ) : (
+                    <h2 className="font-semibold text-base tracking-tight truncate">{conversationTitle(active, user?.id)}</h2>
+                  )}
                   <p className="text-xs font-medium opacity-60 flex items-center gap-2">
                     {active.type === 'dm' ? (
                       partnerPresence?.online ? <><span className="w-1.5 h-1.5 rounded-full bg-cyan-400" /> Online</> : <><span className="w-1.5 h-1.5 rounded-full bg-gray-500" /> Offline</>
