@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { API_URL, createApi } from '../lib/api'
 import { createSocket } from '../lib/socket'
 import { useAuth } from '../state/auth'
@@ -37,12 +37,19 @@ import {
   Camera
 } from 'lucide-react'
 
-// ─── Helpers ───────────────────────────────────────────────────────────────
+// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function conversationTitle(conv, meId) {
   if (conv?.type === 'group') return conv.name || 'Group'
   const other = conv?.members?.find((m) => m.id !== meId)
   return other?.username || 'Direct message'
+}
+
+function conversationAvatar(conv, meId, avatarByUserId = {}) {
+  if (!conv) return null
+  if (conv.type === 'group') return conv.avatar || null
+  const other = conv.members?.find((m) => m.id !== meId)
+  return other?.avatar || (other?.id ? avatarByUserId[other.id] : null) || null
 }
 
 function avatarClass(str) {
@@ -92,12 +99,13 @@ function highlightSearch(text, query) {
 }
 
 const EMOJI_CATEGORIES = {
-  'Smileys': ['😀', '😁', '😂', '🤣', '😊', '😍', '😘', '😎', '🥰', '😏', '😢', '😭', '😡', '🤯', '😱', '🥳', '🤩', '😴', '🤔', '😐'],
-  'Gestures': ['👍', '👎', '👏', '🙌', '🤝', '🙏', '💪', '🫶', '✌️', '🤞', '👀', '💯', '🔥', '✨', '🎉', '🎊', '💀', '👻', '🤖', '👾'],
-  'Hearts': ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💗', '💓', '💞', '💕', '💔', '❣️', '💖', '💝', '♥️', '❤️‍🔥', '💟', '🫀'],
-  'Food': ['🍕', '🍔', '🌮', '🍣', '🍜', '🍩', '🍰', '🎂', '🍺', '🍹', '🥂', '☕', '🧋', '🥤', '🍫', '🍭', '🍓', '🍉', '🍇', '🥑'],
-  'Travel': ['🌍', '🌈', '⭐', '🌟', '💫', '🌙', '☀️', '🌤', '🌊', '🏔️', '🌴', '🌸', '🌺', '🌻', '🍀', '🌵', '🦋', '🐱', '🐶', '🦊'],
+  'Smileys': ['\u{1F600}', '\u{1F601}', '\u{1F602}', '\u{1F923}', '\u{1F60A}', '\u{1F60D}', '\u{1F618}', '\u{1F60E}', '\u{1F970}', '\u{1F60F}', '\u{1F622}', '\u{1F62D}', '\u{1F621}', '\u{1F92F}', '\u{1F631}', '\u{1F973}', '\u{1F929}', '\u{1F634}', '\u{1F914}', '\u{1F610}'],
+  'Gestures': ['\u{1F44D}', '\u{1F44E}', '\u{1F44F}', '\u{1F64C}', '\u{1F91D}', '\u{1F64F}', '\u{1F4AA}', '\u{1FAF6}', '\u{270C}\u{FE0F}', '\u{1F91E}', '\u{1F440}', '\u{1F4AF}', '\u{1F525}', '\u{2728}', '\u{1F389}', '\u{1F38A}', '\u{1F480}', '\u{1F47B}', '\u{1F916}', '\u{1F47E}'],
+  'Hearts': ['\u{2764}\u{FE0F}', '\u{1F9E1}', '\u{1F49B}', '\u{1F49A}', '\u{1F499}', '\u{1F49C}', '\u{1F5A4}', '\u{1F90D}', '\u{1F497}', '\u{1F493}', '\u{1F49E}', '\u{1F495}', '\u{1F494}', '\u{2763}\u{FE0F}', '\u{1F496}', '\u{1F49D}', '\u{2665}\u{FE0F}', '\u{2764}\u{FE0F}\u{200D}\u{1F525}', '\u{1F49F}', '\u{1FAF0}'],
+  'Food': ['\u{1F355}', '\u{1F354}', '\u{1F32E}', '\u{1F363}', '\u{1F35C}', '\u{1F369}', '\u{1F370}', '\u{1F382}', '\u{1F37A}', '\u{1F379}', '\u{1F942}', '\u{2615}', '\u{1F9CB}', '\u{1F964}', '\u{1F36B}', '\u{1F36D}', '\u{1F353}', '\u{1F349}', '\u{1F347}', '\u{1F951}'],
+  'Travel': ['\u{1F30D}', '\u{1F308}', '\u{2B50}', '\u{1F31F}', '\u{1F4AB}', '\u{1F319}', '\u{2600}\u{FE0F}', '\u{1F324}', '\u{1F30A}', '\u{1F3D4}\u{FE0F}', '\u{1F334}', '\u{1F338}', '\u{1F33A}', '\u{1F33B}', '\u{1F340}', '\u{1F335}', '\u{1F98B}', '\u{1F431}', '\u{1F436}', '\u{1F98A}'],
 }
+const QUICK_REACTIONS = ['\u{1F44D}', '\u{2764}\u{FE0F}', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}', '\u{1F525}', '\u{1F4AF}', '\u{2728}', '\u{1F389}']
 
 const WALLPAPERS = ['none', 'dots', 'grid']
 const STATUS_OPTIONS = [
@@ -113,7 +121,50 @@ function resolveStatusOption(stored) {
   return STATUS_OPTIONS.find((opt) => opt.label === savedLabel) || STATUS_OPTIONS[0]
 }
 
-// ─── Sub-components ────────────────────────────────────────────────────────
+function resetForwardedPollVotes(text) {
+  const pMatch = text?.match(/^\[POLL\]([\s\S]*?)\[\/POLL\]$/)
+  if (!pMatch) return text
+
+  try {
+    const pollData = JSON.parse(pMatch[1])
+    if (!Array.isArray(pollData.options)) return text
+    const resetPollData = {
+      ...pollData,
+      _forwardReset: true,
+      options: pollData.options.map(opt => ({ ...opt, votes: [] })),
+    }
+    return `[POLL]${JSON.stringify(resetPollData)}[/POLL]`
+  } catch {
+    return text
+  }
+}
+
+// â”€â”€â”€ Sub-components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+function avatarImageUrl(src) {
+  if (!src) return ''
+  return src.startsWith('http') ? src : `${API_URL}${src}`
+}
+
+function AvatarShell({ onClick, className, children }) {
+  if (!onClick) return <div className={className}>{children}</div>
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClick(e)
+        }
+      }}
+      className={className}
+    >
+      {children}
+    </div>
+  )
+}
 
 function Avatar({ name, src, size = 'md', online = null, hasStatus = false, hasUnviewedStatus = false, onClick }) {
   const cls = avatarClass(name)
@@ -129,20 +180,19 @@ function Avatar({ name, src, size = 'md', online = null, hasStatus = false, hasU
     <div className="relative flex-shrink-0">
       <div className={`${cls} ${sizeMap[size]} rounded-2xl flex items-center justify-center font-bold text-white shadow-inner overflow-hidden`}>
         {src
-          ? <img src={src.startsWith('http') ? src : `${API_URL}${src}`} alt={name} className="w-full h-full object-cover" />
+          ? <img src={avatarImageUrl(src)} alt={name} className="w-full h-full object-cover pointer-events-none" />
           : avatarInitials(name)
         }
       </div>
       {online !== null && (
-        <span className={`absolute -bottom-0.5 -right-0.5 ${dotMap[size]} rounded-full border-2 border-[var(--bg-surface)] ${online ? 'bg-[var(--online)] shadow-[0_0_8px_var(--online)]' : 'bg-gray-500'}`} />
+        <span className={`absolute -bottom-0.5 -right-0.5 ${dotMap[size]} rounded-full border-2 border-[var(--bg-surface)] pointer-events-none ${online ? 'bg-[var(--online)] shadow-[0_0_8px_var(--online)]' : 'bg-gray-500'}`} />
       )}
     </div>
   )
 
   if (hasStatus) {
     return (
-      <button
-        type="button"
+      <AvatarShell
         onClick={onClick}
         className={`relative flex-shrink-0 rounded-[14px] ${ringPad[size]} cursor-pointer transition-transform hover:scale-105 ${
           hasUnviewedStatus
@@ -151,15 +201,15 @@ function Avatar({ name, src, size = 'md', online = null, hasStatus = false, hasU
         }`}
       >
         {inner}
-      </button>
+      </AvatarShell>
     )
   }
 
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className="relative flex-shrink-0 cursor-pointer hover:scale-105 transition-transform">
+      <AvatarShell onClick={onClick} className="relative flex-shrink-0 cursor-pointer hover:scale-105 transition-transform">
         {inner}
-      </button>
+      </AvatarShell>
     )
   }
 
@@ -179,7 +229,7 @@ function TypingIndicator() {
 function Receipt({ receipt, seenByAll }) {
   if (!receipt) return null
   if (seenByAll) return <CheckCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
-  if (receipt === '✓✓') return <CheckCheck className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+  if (receipt === 'âœ“âœ“') return <CheckCheck className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
   return <Check className="w-3.5 h-3.5 text-[var(--text-muted)]" />
 }
 
@@ -207,10 +257,14 @@ function EmojiPicker({ onPick, onClose, pickerRef }) {
   )
 }
 
-function PollMessage({ poll, onVote, myId }) {
+function PollMessage({ poll, onVote, myId, members = [] }) {
   const total = poll.options.reduce((s, o) => s + (o.votes?.length || 0), 0)
-  const myVote = poll.options.findIndex(o => o.votes?.includes(myId))
+  const myIdKey = String(myId || '')
+  const myVote = poll.options.findIndex(o => (o.votes || []).map(String).includes(myIdKey))
   const isOldFormat = !onVote
+  const hasVoted = myVote >= 0
+  const memberNameById = new Map(members.map(m => [String(m.id), String(m.id) === myIdKey ? 'You' : m.username]))
+  const voterNamesFor = (votes = []) => votes.map(id => memberNameById.get(String(id)) || 'Unknown user')
   return (
     <div className="space-y-3 min-w-[240px] p-1">
       <div className="font-bold text-sm flex items-center gap-2">
@@ -219,24 +273,31 @@ function PollMessage({ poll, onVote, myId }) {
       </div>
       {isOldFormat && (
         <div className="text-[10px] text-amber-400 font-semibold px-1">
-          ⚠ This poll was sent before the update. Send a new poll to enable voting.
+          This poll was sent before the update. Send a new poll to enable voting.
         </div>
       )}
       <div className="space-y-2">
         {poll.options.map((opt, i) => {
           const pct = total ? Math.round(((opt.votes?.length || 0) / total) * 100) : 0
           const voted = myVote === i
+          const voters = voterNamesFor(opt.votes)
           return (
             <button key={i} type="button"
-              onClick={() => !isOldFormat && myVote < 0 && onVote(i)}
-              disabled={isOldFormat || myVote >= 0}
-              className={`w-full text-left rounded-2xl overflow-hidden border transition-all relative ${voted ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-active)] hover:bg-white/5'} ${isOldFormat ? 'opacity-60 cursor-not-allowed' : ''}`}>
+              onClick={() => !isOldFormat && !hasVoted && myIdKey && onVote(i)}
+              disabled={isOldFormat || hasVoted}
+              title={voted ? 'Your answer' : hasVoted ? 'You have already answered' : 'Vote'}
+              className={`w-full text-left rounded-2xl overflow-hidden border transition-all relative ${voted ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-active)] hover:bg-white/5'} ${(isOldFormat || hasVoted) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
               <div className="absolute inset-0 transition-all duration-700 ease-out"
                 style={{ width: `${pct}%`, background: voted ? 'var(--accent-glow)' : 'rgba(255,255,255,0.05)' }} />
               <div className="relative px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-medium">
                 <span className="truncate">{opt.text}</span>
                 <span className={voted ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}>{pct}%</span>
               </div>
+              {voters.length > 0 && (
+                <div className="relative px-4 pb-2 -mt-1 text-[10px] font-semibold text-[var(--text-muted)] truncate">
+                  {voters.join(', ')}
+                </div>
+              )}
             </button>
           )
         })}
@@ -246,7 +307,7 @@ function PollMessage({ poll, onVote, myId }) {
   )
 }
 
-// ─── Group Modal Content (isolated to prevent ChatPage re-render on typing) ──
+// â”€â”€â”€ Group Modal Content (isolated to prevent ChatPage re-render on typing) â”€â”€
 function GroupModalContent({ contacts, contactsQuery, onSearchContacts, selected, setSelected, createGroupNow }) {
   const [localName, setLocalName] = useState('')
 
@@ -287,11 +348,172 @@ function GroupModalContent({ contacts, contactsQuery, onSearchContacts, selected
       >
         Create group
       </button>
+      <p className="text-xs text-center text-[var(--text-muted)] px-2">
+        After creating, open group info to set a group photo and view all members.
+      </p>
     </div>
   )
 }
 
-// ─── Poll Modal Content (isolated to prevent ChatPage re-render on typing) ──
+function GroupInfoModalContent({
+  group,
+  meId,
+  presence,
+  avatarByUserId,
+  contacts,
+  contactsQuery,
+  onSearchContacts,
+  groupPfpRef,
+  onPickGroupPfp,
+  onAvatarClick,
+  onAddMember,
+  onRemoveMember,
+  onMakeAdmin,
+  onRemoveAdmin,
+}) {
+  if (!group) return null
+  const title = conversationTitle(group, meId)
+  const photo = conversationAvatar(group, meId, avatarByUserId)
+  const adminIds = group.adminIds?.length ? group.adminIds : group.members?.[0]?.id ? [group.members[0].id] : []
+  const isAdmin = adminIds.includes(meId)
+  const memberIds = new Set((group.members || []).map(m => m.id))
+  const addableContacts = (contacts || []).filter(c => !memberIds.has(c.id))
+  const members = [...(group.members || [])].sort((a, b) => {
+    if (a.id === meId) return -1
+    if (b.id === meId) return 1
+    if (adminIds.includes(a.id) && !adminIds.includes(b.id)) return -1
+    if (!adminIds.includes(a.id) && adminIds.includes(b.id)) return 1
+    return (a.username || '').localeCompare(b.username || '')
+  })
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col items-center gap-3">
+        <div className="relative group">
+          <Avatar
+            name={title}
+            src={photo}
+            size="lg"
+            onClick={(e) => onAvatarClick(e, { src: photo, name: title })}
+          />
+          <button
+            type="button"
+            className="absolute -bottom-0.5 -right-0.5 w-8 h-8 rounded-full bg-[var(--accent)] border-2 border-[var(--bg-elevated)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-lg"
+            onClick={() => groupPfpRef.current?.click()}
+            aria-label="Change group photo"
+          >
+            <Camera className="w-4 h-4 text-white" />
+          </button>
+        </div>
+        <div className="text-center">
+          <div className="font-semibold text-base">{title}</div>
+          <p className="text-xs text-[var(--text-muted)] mt-1">{members.length} members</p>
+          {isAdmin && <p className="text-xs text-[var(--accent)] mt-1 font-semibold">You are group admin</p>}
+        </div>
+        <input ref={groupPfpRef} type="file" accept="image/*" className="hidden" onChange={onPickGroupPfp} />
+        <p className="text-xs text-center text-[var(--text-muted)]">Tap the camera icon to set a group profile photo</p>
+      </div>
+
+      {isAdmin && (
+        <div className="space-y-3">
+          <div className="text-xs font-semibold tracking-wide text-[var(--accent)] pl-2">Add members</div>
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 opacity-30" />
+            <input
+              value={contactsQuery}
+              onChange={onSearchContacts}
+              placeholder="Search users to add..."
+              className="w-full h-12 bg-[var(--input-bg)] rounded-2xl pl-12 pr-4 text-sm font-bold border border-[var(--border)] focus:border-[var(--accent)] transition-all outline-none"
+            />
+          </div>
+          {contactsQuery.trim() && (
+            <div className="max-h-[150px] overflow-y-auto pr-1 space-y-1 custom-scrollbar">
+              {addableContacts.map(c => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onAddMember(c.id)}
+                  className="w-full p-3 rounded-2xl flex items-center gap-3 hover:bg-[var(--bg-hover)] transition-all cursor-pointer text-left"
+                >
+                  <Avatar name={c.username} src={c.avatar} size="sm" />
+                  <div className="flex-1 min-w-0 text-sm font-semibold truncate">{c.username}</div>
+                  <Plus className="w-4 h-4 text-[var(--accent)]" />
+                </button>
+              ))}
+              {!addableContacts.length && <div className="text-center py-4 opacity-40 font-medium text-sm italic">No users to add</div>}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <div className="text-xs font-semibold tracking-wide text-[var(--accent)] pl-2">Members</div>
+        <div className="max-h-[280px] overflow-y-auto pr-1 space-y-1 custom-scrollbar">
+          {members.map((m) => {
+            const online = presence[m.id]?.online
+            const src = m.avatar || avatarByUserId[m.id]
+            return (
+              <div key={m.id} className="w-full p-3 rounded-2xl flex items-center gap-3 bg-[var(--input-bg)] border border-[var(--border)]">
+                <Avatar
+                  name={m.username}
+                  src={src}
+                  size="sm"
+                  online={online ?? null}
+                  onClick={(e) => onAvatarClick(e, { src, name: m.username, userId: m.id })}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold truncate">
+                    {m.username}
+                    {m.id === meId && <span className="text-[var(--accent)] font-medium"> (You)</span>}
+                    {adminIds.includes(m.id) && <span className="text-[var(--accent)] font-medium"> - Admin</span>}
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {m.id === meId ? 'Group member' : online ? 'Online' : 'Offline'}
+                  </p>
+                </div>
+                {isAdmin && m.id !== meId && (
+                  <div className="flex items-center gap-1">
+                    {adminIds.includes(m.id) ? (
+                      adminIds.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveAdmin(m.id)}
+                          className="px-2.5 h-9 rounded-xl text-[10px] font-bold text-[var(--text-muted)] hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                          aria-label={`Remove admin from ${m.username}`}
+                        >
+                          Remove admin
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onMakeAdmin(m.id)}
+                        className="px-2.5 h-9 rounded-xl text-[10px] font-bold text-[var(--accent)] hover:bg-[var(--accent-light)] transition-all cursor-pointer"
+                        aria-label={`Make ${m.username} admin`}
+                      >
+                        Make admin
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onRemoveMember(m.id)}
+                      className="w-9 h-9 rounded-xl flex items-center justify-center text-red-400 hover:bg-red-500/10 transition-all cursor-pointer"
+                      aria-label={`Remove ${m.username}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// â”€â”€â”€ Poll Modal Content (isolated to prevent ChatPage re-render on typing) â”€â”€
 function PollModalContent({ onSend }) {
   const [question, setQuestion] = useState('')
   const [options, setOptions] = useState(['', ''])
@@ -359,7 +581,7 @@ function PollModalContent({ onSend }) {
   )
 }
 
-// ─── Main Component ────────────────────────────────────────────────────────
+// â”€â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function ChatPage() {
   const { token, user, logout } = useAuth()
@@ -367,8 +589,10 @@ export function ChatPage() {
   const socketRef = useRef(null)
   const fileRef = useRef(null)
   const pfpRef = useRef(null)
+  const groupPfpRef = useRef(null)
   const bottomRef = useRef(null)
   const emojiPickerRef = useRef(null)
+  const emojiRootRef = useRef(null)
   const reactionPickerRef = useRef(null)
 
   // Core state
@@ -410,6 +634,7 @@ export function ChatPage() {
 
   const [dmOpen, setDmOpen] = useState(false)
   const [groupOpen, setGroupOpen] = useState(false)
+  const [showGroupInfo, setShowGroupInfo] = useState(false)
   const [contactsQuery, setContactsQuery] = useState('')
   const [contacts, setContacts] = useState([])
   const [groupName, setGroupName] = useState('')
@@ -423,23 +648,24 @@ export function ChatPage() {
   const [pinnedMsgs, setPinnedMsgs] = useState(() => JSON.parse(localStorage.getItem('rtchat:pinned') || '{}'))
   const [savedMsgs, setSavedMsgs] = useState(() => JSON.parse(localStorage.getItem('rtchat:saved') || '[]'))
 
-  // ── Status state ─────────────────────────────────────────────────────────
+  // â”€â”€ Status state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [statusGroups, setStatusGroups] = useState([])
   const [showStatusViewer, setShowStatusViewer] = useState(false)
   const [statusViewerGroup, setStatusViewerGroup] = useState(0)
   const [showStatusCreator, setShowStatusCreator] = useState(false)
 
-  // ── Profile picture state ─────────────────────────────────────────────────
+  // â”€â”€ Profile picture state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [myAvatar, setMyAvatar] = useState(() => user?.avatar || null)
+  const [avatarPreview, setAvatarPreview] = useState(null)
 
-  // ── Call state ───────────────────────────────────────────────────────────
+  // â”€â”€ Call state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [activeCall, setActiveCall] = useState(null)
   const [incomingCall, setIncomingCall] = useState(null)
 
 
   const active = useMemo(() => conversations.find((c) => c.id === activeId) || null, [conversations, activeId])
 
-  // ── Theme & Wallpaper ───────────────────────────────────────────────────
+  // â”€â”€ Theme & Wallpaper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
     document.documentElement.setAttribute('data-wallpaper', wallpaper)
@@ -447,7 +673,7 @@ export function ChatPage() {
     localStorage.setItem('rtchat:wallpaper', wallpaper)
   }, [theme, wallpaper])
 
-  // ── Persist ──────────────────────────────────────────────────────────────
+  // â”€â”€ Persist â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => { localStorage.setItem('rtchat:pinned', JSON.stringify(pinnedMsgs)) }, [pinnedMsgs])
   useEffect(() => { localStorage.setItem('rtchat:saved', JSON.stringify(savedMsgs)) }, [savedMsgs])
   useEffect(() => {
@@ -455,11 +681,11 @@ export function ChatPage() {
     localStorage.setItem('rtchat:customstatus', customStatus)
   }, [userStatus, customStatus])
 
-  // ── Outside Click ────────────────────────────────────────────────────────
+  // â”€â”€ Outside Click â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     if (!showEmoji && !showReactionPicker && !openMessageMenu) return
     function handle(e) {
-      if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target)) setShowEmoji(false)
+      if (emojiRootRef.current && !emojiRootRef.current.contains(e.target)) setShowEmoji(false)
       if (reactionPickerRef.current && !reactionPickerRef.current.contains(e.target)) setShowReactionPicker(null)
       if (openMessageMenu && !e.target.closest('[data-actions-root="true"]')) setOpenMessageMenu(null)
     }
@@ -471,7 +697,16 @@ export function ChatPage() {
     setMobileSidebarOpen(false)
   }, [activeId])
 
-  // ── Helpers ─────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!avatarPreview) return
+    function onKey(e) {
+      if (e.key === 'Escape') setAvatarPreview(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [avatarPreview])
+
+  // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const displayNameForMessage = useCallback((msg) => {
     if (msg.senderId === user?.id) return user?.username || 'Me'
     return msg.senderUsername || msg.senderId
@@ -489,7 +724,13 @@ export function ChatPage() {
     return `${API_URL}${url}`
   }
 
-  // ── Conversations ───────────────────────────────────────────────────────
+  const openAvatarPreview = useCallback((src, name) => {
+    const displayName = name || 'Profile'
+    if (!src && !displayName) return
+    setAvatarPreview({ src: src || null, name: displayName })
+  }, [])
+
+  // â”€â”€ Conversations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const refreshConversations = useCallback(async (selectId) => {
     try {
       const res = await api.get('/conversations')
@@ -503,7 +744,7 @@ export function ChatPage() {
     refreshConversations()
   }, []) // eslint-disable-next-line react-hooks/exhaustive-deps
 
-  // ── Load statuses ────────────────────────────────────────────────────────
+  // â”€â”€ Load statuses â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const refreshStatuses = useCallback(async () => {
     try {
       const res = await api.get('/status')
@@ -517,7 +758,7 @@ export function ChatPage() {
     return () => clearInterval(interval)
   }, [refreshStatuses])
 
-  // ── Socket ──────────────────────────────────────────────────────────────
+  // â”€â”€ Socket â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     const s = createSocket(token)
     socketRef.current = s
@@ -529,10 +770,32 @@ export function ChatPage() {
     s.on('conversation:new', (conv) => {
       setConversations(prev => prev.some(c => c.id === conv.id) ? prev : [conv, ...prev])
     })
-    s.on('conversation:update', ({ id, lastMessageAt }) => {
+    s.on('conversation:update', (payload) => {
+      if (!payload?.id) return
+      setConversations(prev => {
+        if (!prev.some(c => c.id === payload.id) && payload.members) return [payload, ...prev]
+        const next = prev.map(c => {
+          if (c.id !== payload.id) return c
+          return {
+            ...c,
+            ...(payload.lastMessageAt != null && { lastMessageAt: payload.lastMessageAt || c.lastMessageAt }),
+            ...(payload.avatar != null && { avatar: payload.avatar }),
+            ...(payload.name != null && { name: payload.name }),
+            ...(payload.members != null && { members: payload.members }),
+            ...(payload.adminIds != null && { adminIds: payload.adminIds }),
+          }
+        })
+        return payload.lastMessageAt != null
+          ? [...next].sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0))
+          : next
+      })
+    })
+    s.on('conversation:removed', ({ id }) => {
       if (!id) return
-      setConversations(prev => prev.map(c => c.id === id ? { ...c, lastMessageAt: lastMessageAt || c.lastMessageAt } : c)
-        .sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0)))
+      setConversations(prev => prev.filter(c => c.id !== id))
+      setMessages(prev => activeId === id ? [] : prev)
+      setShowGroupInfo(false)
+      if (activeId === id) setActiveId('')
     })
     s.on('message:new', (msg) => {
       // If the incoming message is from me, it should replace the optimistic pending message
@@ -554,7 +817,7 @@ export function ChatPage() {
         }
         return [...prev, msg]
       })
-      if (msg.conversationId !== activeId) {
+      if (msg.conversationId !== activeId && msg.senderId !== user?.id) {
         setUnread(u => ({ ...u, [msg.conversationId]: (u[msg.conversationId] || 0) + 1 }))
       }
       setConversations(prev => prev.map(c => c.id === msg.conversationId ? { ...c, lastMessageAt: msg.createdAt } : c)
@@ -590,7 +853,7 @@ export function ChatPage() {
       }))
     })
 
-    // ── Call events ──────────────────────────────────────────────────────
+    // â”€â”€ Call events â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     s.on('call:incoming', (data) => {
       // data: { from, fromUsername, offer, callType }
       setIncomingCall(data)
@@ -599,7 +862,7 @@ export function ChatPage() {
     return () => { s.disconnect(); socketRef.current = null }
   }, [token, activeId, user?.id])
 
-  // ── Load Content ─────────────────────────────────────────────────────────
+  // â”€â”€ Load Content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     if (!activeId) return
     let alive = true
@@ -628,7 +891,7 @@ export function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length])
 
-  // ── Contacts ────────────────────────────────────────────────────────────
+  // â”€â”€ Contacts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const loadContacts = useCallback(async (q) => {
     try {
       const res = await api.get('/auth/users', { params: { q, limit: 20 } })
@@ -656,6 +919,13 @@ export function ChatPage() {
     await loadContacts('')
   }
 
+  useEffect(() => {
+    if (showGroupInfo && active?.type === 'group') {
+      setContactsQuery('')
+      loadContacts('')
+    }
+  }, [showGroupInfo, active?.id, active?.type, loadContacts])
+
   const createDmWith = async (username) => {
     try {
       const res = await api.post('/conversations/dm', { username })
@@ -675,15 +945,66 @@ export function ChatPage() {
       setGroupName('')
       setSelected({})
       await refreshConversations(res.data.conversation.id)
+      setShowGroupInfo(true)
     } catch (e) { setError('Failed to create group') }
   }
 
-  // ── Actions ──────────────────────────────────────────────────────────────
+  const addGroupMember = async (memberId) => {
+    if (!activeId) return
+    try {
+      const res = await api.post(`/conversations/${activeId}/members`, { memberId })
+      if (res.data.conversation) {
+        setConversations(prev => prev.map(c => c.id === activeId ? res.data.conversation : c))
+      }
+      setContactsQuery('')
+      await loadContacts('')
+    } catch (e) {
+      setError(e.response?.data?.error || 'Failed to add member')
+    }
+  }
+
+  const removeGroupMember = async (memberId) => {
+    if (!activeId) return
+    try {
+      const res = await api.delete(`/conversations/${activeId}/members/${memberId}`)
+      if (res.data.conversation) {
+        setConversations(prev => prev.map(c => c.id === activeId ? res.data.conversation : c))
+      }
+    } catch (e) {
+      setError(e.response?.data?.error || 'Failed to remove member')
+    }
+  }
+
+  const makeGroupAdmin = async (memberId) => {
+    if (!activeId) return
+    try {
+      const res = await api.put(`/conversations/${activeId}/admins/${memberId}`)
+      if (res.data.conversation) {
+        setConversations(prev => prev.map(c => c.id === activeId ? res.data.conversation : c))
+      }
+    } catch (e) {
+      setError(e.response?.data?.error || 'Failed to make admin')
+    }
+  }
+
+  const removeGroupAdmin = async (memberId) => {
+    if (!activeId) return
+    try {
+      const res = await api.delete(`/conversations/${activeId}/admins/${memberId}`)
+      if (res.data.conversation) {
+        setConversations(prev => prev.map(c => c.id === activeId ? res.data.conversation : c))
+      }
+    } catch (e) {
+      setError(e.response?.data?.error || 'Failed to remove admin')
+    }
+  }
+
+  // â”€â”€ Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const sendMessage = useCallback((e) => {
     e?.preventDefault()
     if (!activeId) return
     if (editing?.messageId) {
-      const nextText = editing.text.trim()
+      const nextText = text.trim()
       if (!nextText) return
       socketRef.current?.emit('message:edit', { conversationId: activeId, messageId: editing.messageId, text: nextText })
       setEditing(null); setText('')
@@ -743,7 +1064,7 @@ export function ChatPage() {
 
   function startForward(msg) { setForwarding(msg); setForwardOpen(true) }
   function forwardTo(cid) {
-    const fData = forwarding.kind === 'file' ? { file: forwarding.file } : { text: forwarding.text }
+    const fData = forwarding.kind === 'file' ? { file: forwarding.file } : { text: resetForwardedPollVotes(forwarding.text) }
     socketRef.current?.emit('message:send', { 
       conversationId: cid, 
       kind: forwarding.kind, 
@@ -778,10 +1099,10 @@ export function ChatPage() {
   function receiptFor(msg) {
     if (msg.senderId !== user?.id) return null
     const others = active?.members?.filter(m => m.id !== user?.id) || []
-    if (!others.length) return { tick: '✓', seenByAll: false }
+    if (!others.length) return { tick: 'âœ“', seenByAll: false }
     const seenCount = (msg.seenBy || []).filter(id => id !== user?.id).length
     const delCount = (msg.deliveredTo || []).filter(id => id !== user?.id).length
-    return { tick: seenCount > 0 ? '✓✓' : delCount > 0 ? '✓✓' : '✓', seenByAll: seenCount >= others.length }
+    return { tick: seenCount > 0 ? 'âœ“âœ“' : delCount > 0 ? 'âœ“âœ“' : 'âœ“', seenByAll: seenCount >= others.length }
   }
 
   const togglePin = (msg) => {
@@ -807,10 +1128,12 @@ export function ChatPage() {
   }
 
   const votePoll = (messageId, idx) => {
-    socketRef.current?.emit('poll:vote', { conversationId: activeId, messageId, optionIndex: idx })
+    socketRef.current?.emit('poll:vote', { conversationId: activeId, messageId, optionIndex: idx }, (res) => {
+      if (res && !res.ok) setError(res.error || 'Could not update poll vote.')
+    })
   }
 
-  // ── Status actions ───────────────────────────────────────────────────────
+  // â”€â”€ Status actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const postStatus = async ({ type, content, caption, bgColor }) => {
     try {
       await api.post('/status', { type, content, caption, bgColor })
@@ -834,7 +1157,7 @@ export function ChatPage() {
     setShowStatusViewer(true)
   }
 
-  // ── Call actions ─────────────────────────────────────────────────────────
+  // â”€â”€ Call actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const startCall = (callType) => {
     if (!dmPartner) return
     setActiveCall({
@@ -842,6 +1165,7 @@ export function ChatPage() {
       peerId: dmPartner.id,
       peerUsername: dmPartner.username,
       callType,
+      conversationId: activeId,
     })
   }
 
@@ -853,17 +1177,22 @@ export function ChatPage() {
       peerUsername: incomingCall.fromUsername,
       callType: incomingCall.callType,
       offer: incomingCall.offer,
+      conversationId: incomingCall.conversationId,
     })
     setIncomingCall(null)
   }
 
   const rejectIncomingCall = () => {
     if (!incomingCall) return
-    socketRef.current?.emit('call:reject', { to: incomingCall.from })
+    socketRef.current?.emit('call:reject', {
+      to: incomingCall.from,
+      conversationId: incomingCall.conversationId,
+      callType: incomingCall.callType,
+    })
     setIncomingCall(null)
   }
 
-  // ── Profile picture upload ────────────────────────────────────────────────
+  // â”€â”€ Profile picture upload â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const onPickPfp = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -876,12 +1205,37 @@ export function ChatPage() {
     e.target.value = ''
   }
 
-  // ── Status ring helpers ───────────────────────────────────────────────────
+  const onPickGroupPfp = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file || !activeId || active?.type !== 'group') return
+    try {
+      const form = new FormData()
+      form.append('avatar', file)
+      const res = await api.put(`/conversations/${activeId}/avatar`, form)
+      setConversations(prev => prev.map(c => c.id === activeId ? { ...c, avatar: res.data.avatar } : c))
+    } catch {
+      setError('Failed to update group photo')
+    }
+    e.target.value = ''
+  }
+
+  // â”€â”€ Status ring helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const statusGroupByUserId = useMemo(() => {
     const map = {}
     statusGroups.forEach((g, idx) => { map[g.userId] = { ...g, idx } })
     return map
   }, [statusGroups])
+
+  const avatarByUserId = useMemo(() => {
+    const map = {}
+    conversations.forEach((c) => {
+      (c.members || []).forEach((m) => {
+        if (m?.id && m.avatar) map[m.id] = m.avatar
+      })
+    })
+    if (user?.id && myAvatar) map[user.id] = myAvatar
+    return map
+  }, [conversations, user?.id, myAvatar])
 
   function userHasStatus(userId) { return !!statusGroupByUserId[userId] }
   function userHasUnviewed(userId) {
@@ -889,8 +1243,21 @@ export function ChatPage() {
     return g ? g.statuses.some(s => !s.viewed) : false
   }
 
+  const handleAvatarActivate = useCallback((e, { src, name, userId }) => {
+    e?.stopPropagation?.()
+    e?.preventDefault?.()
+    const resolvedSrc = src || (userId ? avatarByUserId[userId] : null)
+    const displayName = name || (userId ? active?.members?.find(m => m.id === userId)?.username : null) || 'Profile'
+    if (resolvedSrc || displayName) {
+      openAvatarPreview(resolvedSrc, displayName)
+      return
+    }
+    if (userId && statusGroupByUserId[userId]) {
+      openStatusViewer(statusGroupByUserId[userId].idx)
+    }
+  }, [openAvatarPreview, statusGroupByUserId, avatarByUserId, active?.members])
 
-  // ── Computed ────────────────────────────────────────────────────────────
+  // â”€â”€ Computed â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const filteredMessages = useMemo(() => {
     if (!searchQuery) return messages
     return messages.filter(m => m.text?.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -916,22 +1283,18 @@ export function ChatPage() {
   const activePinned = pinnedMsgs[activeId] || []
   const dmPartner = active?.type === 'dm' ? active?.members?.find(m => m.id !== user?.id) : null
   const partnerPresence = dmPartner ? presence[dmPartner.id] : null
+  const activeAvatar = active ? conversationAvatar(active, user?.id, avatarByUserId) : null
 
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="h-screen flex overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
       
-      {/* ── Sidebar ── */}
+      {/* â”€â”€ Sidebar â”€â”€ */}
       {mobileSidebarOpen && <button type="button" aria-label="Close sidebar" className="md:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setMobileSidebarOpen(false)} />}
       <aside className={`fixed md:static inset-y-0 left-0 z-40 w-[18.5rem] sm:w-80 md:w-80 flex-shrink-0 flex flex-col border-r border-[var(--border)] bg-[var(--sidebar-bg)] transform transition-transform duration-200 ${mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
         <div className="p-5 border-b border-[var(--border)]">
           <div className="flex items-center gap-4">
-            <button
-              type="button"
-              className="relative group cursor-pointer"
-              onClick={() => pfpRef.current?.click()}
-              aria-label="Change profile picture"
-            >
+            <div className="relative group flex-shrink-0">
               <Avatar
                 name={user?.username}
                 src={myAvatar}
@@ -939,13 +1302,17 @@ export function ChatPage() {
                 online={true}
                 hasStatus={userHasStatus(user?.id)}
                 hasUnviewedStatus={false}
-                onClick={() => pfpRef.current?.click()}
+                onClick={(e) => handleAvatarActivate(e, { src: myAvatar, name: user?.username, userId: user?.id })}
               />
-              {/* Instagram-style camera overlay */}
-              <div className="absolute inset-0 rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <Camera className="w-4 h-4 text-white" />
-              </div>
-            </button>
+              <button
+                type="button"
+                className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[var(--accent)] border-2 border-[var(--sidebar-bg)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-lg"
+                onClick={() => pfpRef.current?.click()}
+                aria-label="Change profile picture"
+              >
+                <Camera className="w-3 h-3 text-white" />
+              </button>
+            </div>
             <input ref={pfpRef} type="file" accept="image/*" className="hidden" onChange={onPickPfp} />
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-sm truncate">
@@ -1013,17 +1380,35 @@ export function ChatPage() {
             const isOnline = part ? presence[part.id]?.online : false
             const partHasStatus = part ? userHasStatus(part.id) : false
             const partHasUnviewed = part ? userHasUnviewed(part.id) : false
+            const listAvatar = conversationAvatar(c, user?.id, avatarByUserId)
             return (
-              <button key={c.id} onClick={() => setActiveId(c.id)}
-                      className={`w-full p-3.5 rounded-3xl flex items-center gap-4 transition-all group relative ${activeMatch ? 'bg-[var(--accent-light)] border border-[var(--accent-glow)]' : 'hover:bg-[var(--bg-hover)] border border-transparent'}`}>
+              <div
+                key={c.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveId(c.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setActiveId(c.id)
+                  }
+                }}
+                className={`w-full p-3.5 rounded-3xl flex items-center gap-4 transition-all group relative cursor-pointer ${activeMatch ? 'bg-[var(--accent-light)] border border-[var(--accent-glow)]' : 'hover:bg-[var(--bg-hover)] border border-transparent'}`}
+              >
                 <Avatar
                   name={title}
-                  src={part?.avatar}
+                  src={listAvatar}
                   size="md"
                   online={part ? isOnline : null}
                   hasStatus={partHasStatus}
                   hasUnviewedStatus={partHasUnviewed}
-                  onClick={partHasStatus ? (e) => { e.stopPropagation(); openStatusViewer(statusGroupByUserId[part.id]?.idx || 0) } : undefined}
+                  onClick={(e) => {
+                    if (c.type === 'group') {
+                      handleAvatarActivate(e, { src: listAvatar, name: title })
+                    } else {
+                      handleAvatarActivate(e, { src: part?.avatar, name: title, userId: part?.id })
+                    }
+                  }}
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-0.5">
@@ -1039,7 +1424,7 @@ export function ChatPage() {
                       {uCount > 0 && <span className="bg-[var(--accent)] text-white text-xs font-semibold px-1.5 py-0.5 rounded-lg shadow-lg">{uCount}</span>}
                   </div>
                 </div>
-              </button>
+              </div>
             )
           }) : sidebar === 'status' ? (
             <div className="space-y-2 pt-1">
@@ -1058,7 +1443,7 @@ export function ChatPage() {
                       size="md"
                       hasStatus={userHasStatus(user?.id)}
                       hasUnviewedStatus={false}
-                      onClick={userHasStatus(user?.id) ? (e) => { e.stopPropagation(); openStatusViewer(statusGroupByUserId[user?.id]?.idx || 0) } : undefined}
+                      onClick={(e) => handleAvatarActivate(e, { src: myAvatar, name: user?.username, userId: user?.id })}
                     />
                     {!userHasStatus(user?.id) && (
                       <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--accent)] flex items-center justify-center border-2 border-[var(--sidebar-bg)]">
@@ -1080,25 +1465,34 @@ export function ChatPage() {
                 <div className="px-2">
                   <div className="text-[10px] font-bold tracking-widest text-[var(--text-muted)] uppercase mb-2 pl-1">Recent updates</div>
                   {statusGroups.filter(g => g.userId !== user?.id).map((g) => (
-                    <button
+                    <div
                       key={g.userId}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => openStatusViewer(g.idx)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          openStatusViewer(g.idx)
+                        }
+                      }}
                       className="w-full p-3 rounded-2xl flex items-center gap-3 hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
                     >
                       <Avatar
                         name={g.username}
+                        src={avatarByUserId[g.userId]}
                         size="md"
                         hasStatus={true}
                         hasUnviewedStatus={g.statuses.some(s => !s.viewed)}
+                        onClick={(e) => handleAvatarActivate(e, { src: avatarByUserId[g.userId], name: g.username, userId: g.userId })}
                       />
                       <div className="flex-1 min-w-0 text-left">
                         <div className="text-sm font-semibold">{g.username}</div>
                         <div className="text-xs text-[var(--text-muted)]">
-                          {g.statuses.some(s => !s.viewed) ? `${g.statuses.filter(s => !s.viewed).length} new` : 'Viewed'} · {g.statuses.length} update(s)
+                          {g.statuses.some(s => !s.viewed) ? `${g.statuses.filter(s => !s.viewed).length} new` : 'Viewed'} Â· {g.statuses.length} update(s)
                         </div>
                       </div>
-                    </button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -1122,7 +1516,7 @@ export function ChatPage() {
         </div>
       </aside>
 
-      {/* ── Main ── */}
+      {/* â”€â”€ Main â”€â”€ */}
       <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-base)]">
         
         {/* Header */}
@@ -1132,19 +1526,27 @@ export function ChatPage() {
               <div className="flex items-center gap-4 min-w-0">
                 <Avatar
                   name={conversationTitle(active, user?.id)}
-                  src={dmPartner?.avatar}
+                  src={activeAvatar}
                   size="md"
                   online={dmPartner ? partnerPresence?.online : null}
                   hasStatus={dmPartner ? userHasStatus(dmPartner.id) : false}
                   hasUnviewedStatus={dmPartner ? userHasUnviewed(dmPartner.id) : false}
-                  onClick={dmPartner && userHasStatus(dmPartner.id) ? () => openStatusViewer(statusGroupByUserId[dmPartner.id]?.idx || 0) : undefined}
+                  onClick={(e) => handleAvatarActivate(e, {
+                    src: activeAvatar,
+                    name: conversationTitle(active, user?.id),
+                    userId: dmPartner?.id,
+                  })}
                 />
                 <div className="min-w-0">
                   <h2 className="font-semibold text-base tracking-tight truncate">{conversationTitle(active, user?.id)}</h2>
                   <p className="text-xs font-medium opacity-60 flex items-center gap-2">
                     {active.type === 'dm' ? (
                       partnerPresence?.online ? <><span className="w-1.5 h-1.5 rounded-full bg-cyan-400" /> Online</> : <><span className="w-1.5 h-1.5 rounded-full bg-gray-500" /> Offline</>
-                    ) : <><Users className="w-3 h-3" /> {active.members.length} members</>}
+                    ) : (
+                      <button type="button" onClick={() => setShowGroupInfo(true)} className="flex items-center gap-1 hover:text-[var(--accent)] cursor-pointer">
+                        <Users className="w-3 h-3" /> {active.members.length} members
+                      </button>
+                    )}
                     {activePinned.length > 0 && <button type="button" className="flex items-center gap-1 ml-2 text-[var(--accent)] cursor-pointer hover:underline" onClick={() => setShowPinnedModal(true)}><Pin className="w-2.5 h-2.5" /> {activePinned.length} pinned</button>}
                   </p>
                 </div>
@@ -1166,7 +1568,13 @@ export function ChatPage() {
                 <button onClick={() => setShowSearch(!showSearch)} className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${showSearch ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--bg-hover)]'}`} aria-label="Toggle search">
                   <Search className="w-4.5 h-4.5" />
                 </button>
-                <button className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer" aria-label="Conversation info">
+                <button
+                  type="button"
+                  onClick={() => active?.type === 'group' && setShowGroupInfo(true)}
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer ${active?.type === 'group' ? '' : 'opacity-40 cursor-default'}`}
+                  aria-label="Group info"
+                  disabled={active?.type !== 'group'}
+                >
                   <Info className="w-4.5 h-4.5" />
                 </button>
               </div>
@@ -1214,11 +1622,11 @@ export function ChatPage() {
               
               const pMatch = m.text?.match(/^\[POLL\]([\s\S]*?)\[\/POLL\]$/)
               const poll = pMatch ? (() => { try { return JSON.parse(pMatch[1]) } catch { return null } })() : null
-              // Also handle old format: "📊 Poll: question\n1. opt\n2. opt\n[poll:poll-xxx]"
+              // Also handle old format: "ðŸ“Š Poll: question\n1. opt\n2. opt\n[poll:poll-xxx]"
               const oldPollMatch = !poll && m.text?.match(/\[poll:(poll-\d+)\]/)
               const oldPollData = oldPollMatch ? (() => {
                 const lines = m.text.replace(/\[poll:(poll-\d+)\]/, '').trim().split('\n')
-                const question = lines[0]?.replace(/^📊 Poll:\s*/, '').trim() || 'Poll'
+                const question = lines[0]?.replace(/^ðŸ“Š Poll:\s*/, '').trim() || 'Poll'
                 const options = lines.slice(1).filter(l => /^\d+\./.test(l)).map(l => ({ text: l.replace(/^\d+\.\s*/, '').trim(), votes: [] }))
                 return options.length >= 2 ? { question, options, _oldId: oldPollMatch[1] } : null
               })() : null
@@ -1261,7 +1669,7 @@ export function ChatPage() {
                               <div className="w-8 h-8 rounded-xl bg-[var(--input-bg)] flex items-center justify-center"><Paperclip className="w-4 h-4" /></div>
                               <div className="min-w-0 flex-1">
                                  <div className="truncate">{m.file.name}</div>
-                                 <div className="opacity-50 text-xs">{(m.file.size / 1024).toFixed(1)} KB • Download</div>
+                                 <div className="opacity-50 text-xs">{(m.file.size / 1024).toFixed(1)} KB â€¢ Download</div>
                               </div>
                            </a>
                         </div>
@@ -1269,6 +1677,7 @@ export function ChatPage() {
                         <PollMessage 
                           poll={activePoll} 
                           myId={user?.id} 
+                          members={active?.members || []}
                           onVote={activePoll._oldId ? null : idx => votePoll(m.id, idx)} 
                         />
                       ) : (
@@ -1308,7 +1717,7 @@ export function ChatPage() {
 
                   {showReactionPicker === m.id && (
                      <div ref={reactionPickerRef} className={`absolute mt-2 z-50 flex flex-wrap gap-1 p-2 bg-[var(--bg-elevated)] backdrop-blur border border-[var(--border)] rounded-3xl shadow-2xl transition-all pop-in ${mine ? 'right-2' : 'left-2'}`}>
-                        {['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '💯', '✨', '🎉'].map(e => (
+                        {QUICK_REACTIONS.map(e => (
                           <button key={e} onClick={() => toggleReaction(m, e)} className="w-9 h-9 flex items-center justify-center text-xl hover:bg-white/10 rounded-2xl hover:scale-125 transition-transform cursor-pointer">{e}</button>
                         ))}
                      </div>
@@ -1355,8 +1764,8 @@ export function ChatPage() {
             )}
 
             <form onSubmit={sendMessage} className="p-2 flex items-center gap-1.5 md:gap-2">
-               <div className="relative">
-                  <button type="button" onClick={() => setShowEmoji(!showEmoji)} className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${showEmoji ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--bg-hover)]'}`} aria-label="Open emoji picker"><Smile className="w-5 h-5" /></button>
+               <div ref={emojiRootRef} className="relative">
+                  <button type="button" onClick={() => setShowEmoji(prev => !prev)} className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${showEmoji ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--bg-hover)]'}`} aria-label="Open emoji picker"><Smile className="w-5 h-5" /></button>
                   {showEmoji && <EmojiPicker onPick={e => setText(t => t + e)} onClose={() => setShowEmoji(false)} pickerRef={emojiPickerRef} />}
                </div>
                
@@ -1412,6 +1821,25 @@ export function ChatPage() {
             setSelected={setSelected}
             createGroupNow={createGroupNow}
          />
+      </Modal>
+
+      <Modal open={showGroupInfo && active?.type === 'group'} title={active?.name || 'Group info'} onClose={() => setShowGroupInfo(false)}>
+        <GroupInfoModalContent
+          group={active}
+          meId={user?.id}
+          presence={presence}
+          avatarByUserId={avatarByUserId}
+          contacts={contacts}
+          contactsQuery={contactsQuery}
+          onSearchContacts={onSearchContacts}
+          groupPfpRef={groupPfpRef}
+          onPickGroupPfp={onPickGroupPfp}
+          onAvatarClick={handleAvatarActivate}
+          onAddMember={addGroupMember}
+          onRemoveMember={removeGroupMember}
+          onMakeAdmin={makeGroupAdmin}
+          onRemoveAdmin={removeGroupAdmin}
+        />
       </Modal>
 
       <Modal open={forwardOpen} title="Forward message" onClose={() => setForwardOpen(false)}>
@@ -1491,7 +1919,7 @@ export function ChatPage() {
          </div>
       </Modal>
 
-      {/* ── Status Viewer ── */}
+      {/* â”€â”€ Status Viewer â”€â”€ */}
       {showStatusViewer && statusGroups.length > 0 && (
         <StatusViewer
           groups={statusGroups}
@@ -1503,7 +1931,7 @@ export function ChatPage() {
         />
       )}
 
-      {/* ── Status Creator ── */}
+      {/* â”€â”€ Status Creator â”€â”€ */}
       {showStatusCreator && (
         <StatusCreator
           api={api}
@@ -1512,7 +1940,7 @@ export function ChatPage() {
         />
       )}
 
-      {/* ── Active Call ── */}
+      {/* â”€â”€ Active Call â”€â”€ */}
       {activeCall && (
         <CallModal
           call={activeCall}
@@ -1521,13 +1949,56 @@ export function ChatPage() {
         />
       )}
 
-      {/* ── Incoming Call Banner ── */}
+      {/* â”€â”€ Incoming Call Banner â”€â”€ */}
       {incomingCall && !activeCall && (
         <IncomingCallBanner
           call={incomingCall}
           onAccept={acceptIncomingCall}
           onReject={rejectIncomingCall}
         />
+      )}
+
+      {/* â”€â”€ Profile picture preview â”€â”€ */}
+      {avatarPreview && (
+        <div
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm p-4"
+          onClick={() => setAvatarPreview(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${avatarPreview.name} profile picture`}
+        >
+          <div
+            className="relative w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setAvatarPreview(null)}
+              className="absolute -top-12 right-0 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all"
+              aria-label="Close profile picture"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {avatarPreview.src ? (
+              <img
+                src={avatarImageUrl(avatarPreview.src)}
+                alt={avatarPreview.name}
+                className="w-full max-h-[75vh] rounded-3xl shadow-2xl object-contain bg-black/20"
+              />
+            ) : (
+              <div
+                className={`${avatarClass(avatarPreview.name)} w-56 h-56 sm:w-64 sm:h-64 mx-auto rounded-3xl flex items-center justify-center text-5xl sm:text-6xl font-bold text-white shadow-2xl`}
+                aria-hidden
+              >
+                {avatarInitials(avatarPreview.name)}
+              </div>
+            )}
+            <p className="text-center text-white font-semibold mt-4">{avatarPreview.name}</p>
+            {!avatarPreview.src && (
+              <p className="text-center text-white/50 text-xs mt-1">No profile photo set</p>
+            )}
+          </div>
+        </div>
       )}
 
     </div>
