@@ -1432,7 +1432,11 @@ export function ChatPage() {
                 <div className="text-[10px] font-bold tracking-widest text-[var(--text-muted)] uppercase mb-2 pl-1">My status</div>
                 <button
                   type="button"
-                  onClick={() => setShowStatusCreator(true)}
+                  onClick={() => {
+                    const ownStatusGroup = statusGroupByUserId[user?.id]
+                    if (ownStatusGroup) openStatusViewer(ownStatusGroup.idx)
+                    else setShowStatusCreator(true)
+                  }}
                   className="w-full p-3 rounded-2xl flex items-center gap-3 hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
                 >
                   <div className="relative">
