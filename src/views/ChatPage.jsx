@@ -262,7 +262,6 @@ function PollMessage({ poll, onVote, myId, members = [] }) {
   const myIdKey = String(myId || '')
   const myVote = poll.options.findIndex(o => (o.votes || []).map(String).includes(myIdKey))
   const isOldFormat = !onVote
-  const hasVoted = myVote >= 0
   const memberNameById = new Map(members.map(m => [String(m.id), String(m.id) === myIdKey ? 'You' : m.username]))
   const voterNamesFor = (votes = []) => votes.map(id => memberNameById.get(String(id)) || 'Unknown user')
   return (
@@ -283,10 +282,10 @@ function PollMessage({ poll, onVote, myId, members = [] }) {
           const voters = voterNamesFor(opt.votes)
           return (
             <button key={i} type="button"
-              onClick={() => !isOldFormat && !hasVoted && myIdKey && onVote(i)}
-              disabled={isOldFormat || hasVoted}
-              title={voted ? 'Your answer' : hasVoted ? 'You have already answered' : 'Vote'}
-              className={`w-full text-left rounded-2xl overflow-hidden border transition-all relative ${voted ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-active)] hover:bg-white/5'} ${(isOldFormat || hasVoted) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+              onClick={() => !isOldFormat && myIdKey && onVote(i)}
+              disabled={isOldFormat}
+              title={voted ? 'Your current answer' : myVote >= 0 ? 'Change your answer' : 'Vote'}
+              className={`w-full text-left rounded-2xl overflow-hidden border transition-all relative ${voted ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-active)] hover:bg-white/5'} ${isOldFormat ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
               <div className="absolute inset-0 transition-all duration-700 ease-out"
                 style={{ width: `${pct}%`, background: voted ? 'var(--accent-glow)' : 'rgba(255,255,255,0.05)' }} />
               <div className="relative px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-medium">
