@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 const AuthContext = createContext(null)
 
@@ -26,20 +26,24 @@ export function AuthProvider({ children }) {
     else localStorage.removeItem(LS_USER)
   }, [user])
 
+  const setSession = useCallback(({ token: nextToken, user: nextUser }) => {
+    setToken(nextToken || '')
+    setUser(nextUser || null)
+  }, [])
+
+  const logout = useCallback(() => {
+    setToken('')
+    setUser(null)
+  }, [])
+
   const value = useMemo(
     () => ({
       token,
       user,
-      setSession: ({ token: nextToken, user: nextUser }) => {
-        setToken(nextToken || '')
-        setUser(nextUser || null)
-      },
-      logout: () => {
-        setToken('')
-        setUser(null)
-      },
+      setSession,
+      logout,
     }),
-    [token, user]
+    [token, user, setSession, logout]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
@@ -50,4 +54,3 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
   return ctx
 }
-

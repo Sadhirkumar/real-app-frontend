@@ -668,7 +668,7 @@ function PollModalContent({ onSend }) {
 // â”€â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function ChatPage() {
-  const { token, user, logout } = useAuth()
+  const { token, user, setSession, logout } = useAuth()
   const api = useMemo(() => createApi(token), [token])
   const socketRef = useRef(null)
   const fileRef = useRef(null)
@@ -702,7 +702,7 @@ export function ChatPage() {
   const [showSavedModal, setShowSavedModal] = useState(false)
   const [showPollModal, setShowPollModal] = useState(false)
   const [userStatus, setUserStatus] = useState(() => {
-    const raw = localStorage.getItem('rtchat:status')
+    const raw = user?.statusLabel || localStorage.getItem('rtchat:status')
     if (!raw) return STATUS_OPTIONS[0]
     try {
       return resolveStatusOption(JSON.parse(raw))
@@ -710,7 +710,7 @@ export function ChatPage() {
       return resolveStatusOption(raw)
     }
   })
-  const [customStatus, setCustomStatus] = useState(() => localStorage.getItem('rtchat:customstatus') || '')
+  const [customStatus, setCustomStatus] = useState(() => user?.customStatus || localStorage.getItem('rtchat:customstatus') || '')
   const [showStatusPicker, setShowStatusPicker] = useState(false)
   const [sidebar, setSidebar] = useState('chats')
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
@@ -766,6 +766,26 @@ export function ChatPage() {
     localStorage.setItem('rtchat:status', userStatus.label)
     localStorage.setItem('rtchat:customstatus', customStatus)
   }, [userStatus, customStatus])
+
+  useEffect(() => {
+    setMyAvatar(user?.avatar || null)
+    if (user?.statusLabel) setUserStatus(resolveStatusOption(user.statusLabel))
+    if (typeof user?.customStatus === 'string') setCustomStatus(user.customStatus)
+  }, [user?.id, user?.avatar, user?.statusLabel, user?.customStatus])
+
+  useEffect(() => {
+    if (!token || !user?.id) return
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.put('/auth/status-profile', {
+          statusLabel: userStatus.label,
+          customStatus,
+        })
+        if (res.data.user) setSession({ token, user: res.data.user })
+      } catch { /* ignore */ }
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [api, token, user?.id, userStatus.label, customStatus, setSession])
 
   // â”€â”€ Outside Click â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
@@ -1312,8 +1332,16 @@ export function ChatPage() {
       const form = new FormData()
       form.append('avatar', file)
       const res = await api.put('/auth/avatar', form)
-      setMyAvatar(res.data.avatar)
-    } catch { /* ignore */ }
+      const nextUser = res.data.user || { ...user, avatar: res.data.avatar }
+      setMyAvatar(nextUser.avatar || res.data.avatar)
+      setSession({ token, user: nextUser })
+      setConversations(prev => prev.map(c => ({
+        ...c,
+        members: c.members?.map(m => m.id === user?.id ? { ...m, avatar: nextUser.avatar || res.data.avatar } : m) || c.members,
+      })))
+    } catch {
+      setError('Failed to update profile picture')
+    }
     e.target.value = ''
   }
 
