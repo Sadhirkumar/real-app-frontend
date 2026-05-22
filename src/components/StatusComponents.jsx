@@ -9,11 +9,21 @@ const BG_COLORS = [
 ]
 
 const DEFAULT_TEXT_BG = '#1a1a2e'
+const MAX_STATUS_MEDIA_BYTES = 10 * 1024 * 1024
 
 function absoluteUrl(url) {
   if (!url) return ''
-  if (url.startsWith('http')) return url
+  if (url.startsWith('http') || url.startsWith('data:') || url.startsWith('blob:')) return url
   return `${API_URL}${url}`
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
 }
 
 function timeAgo(date) {
@@ -80,6 +90,7 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
   const [statusIdx, setStatusIdx] = useState(0)
   const [progress, setProgress] = useState(0)
   const [mediaError, setMediaError] = useState(false)
+  const [mediaLoading, setMediaLoading] = useState(false)
   const timerRef = useRef(null)
   const viewedRef = useRef(new Set())
   const activeStatusIdRef = useRef(null)
@@ -154,6 +165,7 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
     if (!status?.id) return
 
     setMediaError(false)
+    setMediaLoading(status.type !== 'text')
     setProgress(0)
 
     if (!viewedRef.current.has(status.id)) {
@@ -246,6 +258,7 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
               src={absoluteUrl(status.content)}
               alt=""
               className="w-full h-full object-contain"
+              onLoad={() => setMediaLoading(false)}
               onError={() => setMediaError(true)}
             />
           ) : status.type === 'video' ? (
@@ -256,9 +269,16 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
               playsInline
               loop
               className="w-full h-full object-contain"
+              onLoadedData={() => setMediaLoading(false)}
+              onCanPlay={() => setMediaLoading(false)}
               onError={() => setMediaError(true)}
             />
           ) : null}
+          {mediaLoading && !mediaError && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/70 text-white/70 text-sm font-medium">
+              Loading status...
+            </div>
+          )}
         </div>
 
         {status.caption && !mediaError && (
@@ -358,22 +378,28 @@ export function StatusCreator({ onClose, onPost, api }) {
   const [bgColor, setBgColor] = useState(BG_COLORS[0])
   const [fileUrl, setFileUrl] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const fileRef = useRef(null)
 
   async function handleFileChange(e) {
     const file = e.target.files?.[0]
     if (!file) return
+    if (file.size > MAX_STATUS_MEDIA_BYTES) {
+      setUploadError('Status media must be 10MB or smaller.')
+      e.target.value = ''
+      return
+    }
     setUploading(true)
+    setUploadError('')
     try {
-      const form = new FormData()
-      form.append('file', file)
-      const res = await api.post('/uploads', form)
-      setFileUrl(res.data.file.url)
+      const dataUrl = await readFileAsDataUrl(file)
+      setFileUrl(dataUrl)
       setType(file.type.startsWith('video/') ? 'video' : 'image')
     } catch {
-      // ignore
+      setUploadError('Could not prepare this status file.')
     } finally {
       setUploading(false)
+      e.target.value = ''
     }
   }
 
@@ -443,6 +469,7 @@ export function StatusCreator({ onClose, onPost, api }) {
                 {fileUrl ? 'Change file' : `Upload ${type}`}
               </button>
               <input ref={fileRef} type="file" accept={type === 'image' ? 'image/*' : 'video/*'} className="hidden" onChange={handleFileChange} />
+              {uploadError && <p className="text-xs font-semibold text-red-400 px-1">{uploadError}</p>}
               <input value={caption} onChange={e => setCaption(e.target.value)} placeholder="Add a caption..."
                 className="w-full h-11 bg-[var(--input-bg)] rounded-2xl px-4 text-sm font-medium border border-[var(--border)] focus:border-[var(--accent)] outline-none transition-all" />
             </>
