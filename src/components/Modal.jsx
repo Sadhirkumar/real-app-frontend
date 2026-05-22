@@ -3,16 +3,21 @@ import { useEffect, useRef } from 'react'
 export function Modal({ open, title, children, onClose }) {
   const dialogRef = useRef(null)
   const lastFocusedRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return
     lastFocusedRef.current = document.activeElement
 
     function onKey(e) {
-      if (e.key === 'Escape') onClose?.()
+      if (e.key === 'Escape') onCloseRef.current?.()
       if (e.key !== 'Tab' || !dialogRef.current) return
       const focusables = dialogRef.current.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        'button:not([tabindex="-1"]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       )
       if (!focusables.length) return
       const first = focusables[0]
@@ -28,11 +33,11 @@ export function Modal({ open, title, children, onClose }) {
 
     window.addEventListener('keydown', onKey)
     const initial = dialogRef.current?.querySelector(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      '[autofocus], input, textarea, select, button:not([tabindex="-1"]), [href], [tabindex]:not([tabindex="-1"])'
     )
     initial?.focus()
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
 
   useEffect(() => {
     if (!open && lastFocusedRef.current instanceof HTMLElement) {

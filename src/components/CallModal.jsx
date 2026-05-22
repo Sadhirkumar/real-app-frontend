@@ -30,6 +30,7 @@ export function CallModal({ call, socket, onClose }) {
   const localVideoRef = useRef(null)
   const remoteVideoRef = useRef(null)
   const soundStopRef = useRef(null)
+  const connectedAtRef = useRef(null)
 
   // Stop any playing sound
   const stopSound = useCallback(() => {
@@ -70,6 +71,7 @@ export function CallModal({ call, socket, onClose }) {
       if (pc.connectionState === 'connected') {
         stopSound()
         playConnectedSound()
+        if (!connectedAtRef.current) connectedAtRef.current = Date.now()
         setStatus('connected')
       }
       if (['disconnected', 'failed', 'closed'].includes(pc.connectionState)) {
@@ -101,7 +103,7 @@ export function CallModal({ call, socket, onClose }) {
         const pc = createPc(stream)
         const offer = await pc.createOffer()
         await pc.setLocalDescription(offer)
-        socket.emit('call:offer', { to: call.peerId, offer, callType: call.callType })
+        socket.emit('call:offer', { to: call.peerId, offer, callType: call.callType, conversationId: call.conversationId })
         // Start dial tone
         soundStopRef.current = playDialTone()
       } catch (e) {
@@ -163,20 +165,26 @@ export function CallModal({ call, socket, onClose }) {
 
   // ── Hang up ──────────────────────────────────────────────────────────────
   const hangUp = useCallback(() => {
-    socket.emit('call:end', { to: call.peerId })
+    const durationSeconds = connectedAtRef.current ? Math.round((Date.now() - connectedAtRef.current) / 1000) : 0
+    socket.emit('call:end', {
+      to: call.peerId,
+      conversationId: call.conversationId,
+      callType: call.callType,
+      durationSeconds,
+    })
     stopSound()
     playEndSound()
     cleanup()
     setStatus('ended')
     setTimeout(onClose, 500)
-  }, [socket, call.peerId, cleanup, stopSound, onClose])
+  }, [socket, call.peerId, call.conversationId, call.callType, cleanup, stopSound, onClose])
 
   const rejectCall = useCallback(() => {
-    socket.emit('call:reject', { to: call.peerId })
+    socket.emit('call:reject', { to: call.peerId, conversationId: call.conversationId, callType: call.callType })
     stopSound()
     cleanup()
     onClose()
-  }, [socket, call.peerId, cleanup, stopSound, onClose])
+  }, [socket, call.peerId, call.conversationId, call.callType, cleanup, stopSound, onClose])
 
   // ── Toggle mute ──────────────────────────────────────────────────────────
   const toggleMute = () => {

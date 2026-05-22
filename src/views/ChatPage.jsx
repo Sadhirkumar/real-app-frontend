@@ -1662,6 +1662,18 @@ export function ChatPage() {
                   )}
 
                   <div className={`relative flex items-center gap-2 max-w-[98%] md:max-w-[90%] ${mine ? 'flex-row-reverse' : ''}`}>
+                    {!mine && (
+                      <Avatar 
+                        name={m.senderUsername} 
+                        src={active?.members?.find(mem => mem.id === m.senderId)?.avatar}
+                        size="sm" 
+                        onClick={(e) => handleAvatarActivate(e, { 
+                          src: active?.members?.find(mem => mem.id === m.senderId)?.avatar, 
+                          name: m.senderUsername, 
+                          userId: m.senderId 
+                        })}
+                      />
+                    )}
                     <div className={`shadow-lg px-4 py-3 rounded-3xl transition-transform ${mine ? 'text-white rounded-tr-sm' : 'bg-[var(--other-bg)] rounded-tl-sm border border-[var(--border)]'}`} style={mine ? { background: 'var(--mine-bg)' } : undefined}>
                       
                       {m.forwardedFrom && (
