@@ -416,14 +416,25 @@ function GroupInfoModalContent({
   groupPfpRef,
   onPickGroupPfp,
   onAvatarClick,
+  onRenameGroup,
   onAddMember,
   onRemoveMember,
   onMakeAdmin,
   onRemoveAdmin,
   onCallMember,
 }) {
+  const title = group ? conversationTitle(group, meId) : ''
+  const [editingName, setEditingName] = useState(false)
+  const [draftName, setDraftName] = useState(title)
+  const [savingName, setSavingName] = useState(false)
+
+  useEffect(() => {
+    setDraftName(title)
+    setEditingName(false)
+    setSavingName(false)
+  }, [group?.id, title])
+
   if (!group) return null
-  const title = conversationTitle(group, meId)
   const photo = conversationAvatar(group, meId, avatarByUserId)
   const adminIds = group.adminIds?.length ? group.adminIds : group.members?.[0]?.id ? [group.members[0].id] : []
   const isAdmin = adminIds.includes(meId)
@@ -440,6 +451,22 @@ function GroupInfoModalContent({
     .filter(m => adminIds.includes(m.id))
     .map(m => m.id === meId ? 'You' : m.username)
     .join(', ')
+
+  const saveGroupName = async () => {
+    const nextName = draftName.trim()
+    if (!nextName || nextName === title) {
+      setDraftName(title)
+      setEditingName(false)
+      return
+    }
+    setSavingName(true)
+    try {
+      await onRenameGroup(nextName)
+      setEditingName(false)
+    } finally {
+      setSavingName(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -460,8 +487,56 @@ function GroupInfoModalContent({
             <Camera className="w-4 h-4 text-white" />
           </button>
         </div>
-        <div className="text-center">
-          <div className="font-semibold text-base">{title}</div>
+        <div className="w-full text-center">
+          {isAdmin && editingName ? (
+            <div className="mx-auto flex max-w-xs items-center gap-2">
+              <input
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveGroupName()
+                  if (e.key === 'Escape') {
+                    setDraftName(title)
+                    setEditingName(false)
+                  }
+                }}
+                maxLength={64}
+                autoFocus
+                className="h-10 flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 text-sm font-semibold outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                onClick={saveGroupName}
+                disabled={savingName}
+                className="w-10 h-10 rounded-xl flex items-center justify-center bg-[var(--accent)] text-white disabled:opacity-50"
+                aria-label="Save group name"
+              >
+                <Check className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setDraftName(title); setEditingName(false) }}
+                className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[var(--bg-hover)]"
+                aria-label="Cancel rename"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-2">
+              <div className="font-semibold text-base truncate">{title}</div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditingName(true)}
+                  className="w-8 h-8 rounded-xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                  aria-label="Edit group name"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
           <p className="text-xs text-[var(--text-muted)] mt-1">{members.length} members</p>
           {isAdmin && <p className="text-xs text-[var(--accent)] mt-1 font-semibold">You are group admin</p>}
           {!isAdmin && adminNames && (
@@ -1066,6 +1141,19 @@ export function ChatPage() {
       await loadContacts('')
     } catch (e) {
       setError(e.response?.data?.error || 'Failed to add member')
+    }
+  }
+
+  const renameGroup = async (name) => {
+    if (!activeId) return
+    try {
+      const res = await api.put(`/conversations/${activeId}/name`, { name })
+      if (res.data.conversation) {
+        setConversations(prev => prev.map(c => c.id === activeId ? res.data.conversation : c))
+      }
+    } catch (e) {
+      setError(e.response?.data?.error || 'Failed to rename group')
+      throw e
     }
   }
 
@@ -2024,6 +2112,7 @@ export function ChatPage() {
           groupPfpRef={groupPfpRef}
           onPickGroupPfp={onPickGroupPfp}
           onAvatarClick={handleAvatarActivate}
+          onRenameGroup={renameGroup}
           onAddMember={addGroupMember}
           onRemoveMember={removeGroupMember}
           onMakeAdmin={makeGroupAdmin}
