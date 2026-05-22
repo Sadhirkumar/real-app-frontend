@@ -94,6 +94,7 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
   const timerRef = useRef(null)
   const viewedRef = useRef(new Set())
   const activeStatusIdRef = useRef(null)
+  const lastGroupsRef = useRef(groups)
   const DURATION = 5000
 
   const safeGroupIdx = groups.length ? Math.min(Math.max(groupIdx, 0), groups.length - 1) : 0
@@ -139,8 +140,12 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
       onClose()
       return
     }
-    const trackedId = activeStatusIdRef.current
-    if (trackedId) {
+
+    const groupsChanged = lastGroupsRef.current !== groups
+    lastGroupsRef.current = groups
+
+    if (groupsChanged && activeStatusIdRef.current) {
+      const trackedId = activeStatusIdRef.current
       const loc = findStatusLocation(groups, trackedId)
       if (!loc) {
         onClose()
@@ -153,6 +158,10 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
     if (groupIdx >= groups.length) {
       setGroupIdx(Math.max(groups.length - 1, 0))
       setStatusIdx(0)
+      return
+    }
+    if (statusIdx >= (groups[groupIdx]?.statuses?.length || 0)) {
+      setStatusIdx(Math.max((groups[groupIdx]?.statuses?.length || 1) - 1, 0))
     }
   }, [groups, groupIdx, statusIdx, onClose])
 
@@ -188,6 +197,27 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
   }, [status?.id, clearTimer, advance, onView])
 
   useEffect(() => () => clearTimer(), [clearTimer])
+
+  useEffect(() => {
+    if (status?.type !== 'image' || !status.content) return
+
+    let cancelled = false
+    const image = new Image()
+    image.onload = () => {
+      if (!cancelled) setMediaLoading(false)
+    }
+    image.onerror = () => {
+      if (!cancelled) {
+        setMediaLoading(false)
+        setMediaError(true)
+      }
+    }
+    image.src = absoluteUrl(status.content)
+
+    return () => {
+      cancelled = true
+    }
+  }, [status?.id, status?.type, status?.content])
 
   if (!groups.length || !group || !status) return null
 
@@ -258,8 +288,14 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
               src={absoluteUrl(status.content)}
               alt=""
               className="w-full h-full object-contain"
+              ref={(node) => {
+                if (node?.complete && node.naturalWidth > 0) setMediaLoading(false)
+              }}
               onLoad={() => setMediaLoading(false)}
-              onError={() => setMediaError(true)}
+              onError={() => {
+                setMediaLoading(false)
+                setMediaError(true)
+              }}
             />
           ) : status.type === 'video' ? (
             <video
@@ -271,7 +307,10 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
               className="w-full h-full object-contain"
               onLoadedData={() => setMediaLoading(false)}
               onCanPlay={() => setMediaLoading(false)}
-              onError={() => setMediaError(true)}
+              onError={() => {
+                setMediaLoading(false)
+                setMediaError(true)
+              }}
             />
           ) : null}
           {mediaLoading && !mediaError && (
