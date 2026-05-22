@@ -143,7 +143,8 @@ function resetForwardedPollVotes(text) {
 
 function avatarImageUrl(src) {
   if (!src) return ''
-  return src.startsWith('http') ? src : `${API_URL}${src}`
+  if (src.startsWith('http') || src.startsWith('data:')) return src
+  return `${API_URL}${src}`
 }
 
 function AvatarShell({ onClick, className, children }) {
@@ -435,6 +436,10 @@ function GroupInfoModalContent({
     if (!adminIds.includes(a.id) && adminIds.includes(b.id)) return 1
     return (a.username || '').localeCompare(b.username || '')
   })
+  const adminNames = members
+    .filter(m => adminIds.includes(m.id))
+    .map(m => m.id === meId ? 'You' : m.username)
+    .join(', ')
 
   return (
     <div className="space-y-6">
@@ -459,6 +464,9 @@ function GroupInfoModalContent({
           <div className="font-semibold text-base">{title}</div>
           <p className="text-xs text-[var(--text-muted)] mt-1">{members.length} members</p>
           {isAdmin && <p className="text-xs text-[var(--accent)] mt-1 font-semibold">You are group admin</p>}
+          {!isAdmin && adminNames && (
+            <p className="text-xs text-[var(--text-muted)] mt-1">Admin: {adminNames}</p>
+          )}
         </div>
         <input ref={groupPfpRef} type="file" accept="image/*" className="hidden" onChange={onPickGroupPfp} />
         <p className="text-xs text-center text-[var(--text-muted)]">Tap the camera icon to set a group profile photo</p>
@@ -493,6 +501,12 @@ function GroupInfoModalContent({
               {!addableContacts.length && <div className="text-center py-4 opacity-40 font-medium text-sm italic">No users to add</div>}
             </div>
           )}
+        </div>
+      )}
+
+      {!isAdmin && (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--input-bg)] px-4 py-3 text-xs font-medium text-[var(--text-muted)]">
+          Only group admins can add members or manage admins.
         </div>
       )}
 
