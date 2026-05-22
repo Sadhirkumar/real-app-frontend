@@ -354,6 +354,56 @@ function GroupModalContent({ contacts, contactsQuery, onSearchContacts, selected
   )
 }
 
+function GroupCallPickerContent({ members, callType, presence, avatarByUserId, onCall }) {
+  const label = callType === 'video' ? 'Video call' : 'Voice call'
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-[var(--text-muted)] px-1">
+        Choose a member for {label.toLowerCase()}. Group calls connect you to one member at a time.
+      </p>
+      <div className="max-h-[320px] overflow-y-auto pr-1 space-y-2 custom-scrollbar">
+        {members.map((m) => {
+          const online = presence[m.id]?.online
+          const src = m.avatar || avatarByUserId[m.id]
+          return (
+            <div
+              key={m.id}
+              className="w-full p-3 rounded-2xl flex items-center gap-3 bg-[var(--input-bg)] border border-[var(--border)]"
+            >
+              <Avatar name={m.username} src={src} size="sm" online={online ?? null} />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold truncate">{m.username}</div>
+                <p className="text-xs text-[var(--text-muted)]">{online ? 'Online' : 'Offline'}</p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onCall(m, 'audio')}
+                  className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                  aria-label={`Voice call ${m.username}`}
+                >
+                  <Phone className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCall(m, 'video')}
+                  className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                  aria-label={`Video call ${m.username}`}
+                >
+                  <Video className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )
+        })}
+        {!members.length && (
+          <div className="text-center py-10 opacity-40 font-medium text-sm italic">No other members in this group</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function GroupInfoModalContent({
   group,
   meId,
@@ -369,6 +419,7 @@ function GroupInfoModalContent({
   onRemoveMember,
   onMakeAdmin,
   onRemoveAdmin,
+  onCallMember,
 }) {
   if (!group) return null
   const title = conversationTitle(group, meId)
@@ -470,6 +521,26 @@ function GroupInfoModalContent({
                     {m.id === meId ? 'Group member' : online ? 'Online' : 'Offline'}
                   </p>
                 </div>
+                {m.id !== meId && onCallMember && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onCallMember(m, 'audio')}
+                      className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                      aria-label={`Voice call ${m.username}`}
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCallMember(m, 'video')}
+                      className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                      aria-label={`Video call ${m.username}`}
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
                 {isAdmin && m.id !== meId && (
                   <div className="flex items-center gap-1">
                     {adminIds.includes(m.id) ? (
@@ -660,6 +731,8 @@ export function ChatPage() {
   // â”€â”€ Call state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [activeCall, setActiveCall] = useState(null)
   const [incomingCall, setIncomingCall] = useState(null)
+  const [showGroupCallPicker, setShowGroupCallPicker] = useState(false)
+  const [groupCallType, setGroupCallType] = useState('audio')
 
 
   const active = useMemo(() => conversations.find((c) => c.id === activeId) || null, [conversations, activeId])
@@ -1157,16 +1230,34 @@ export function ChatPage() {
   }
 
   // â”€â”€ Call actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const startCall = (callType) => {
-    if (!dmPartner) return
+  const startCallTo = useCallback((callType, peer) => {
+    if (!peer?.id || !activeId) return
     setActiveCall({
       type: 'outgoing',
-      peerId: dmPartner.id,
-      peerUsername: dmPartner.username,
+      peerId: peer.id,
+      peerUsername: peer.username,
       callType,
       conversationId: activeId,
     })
-  }
+  }, [activeId])
+
+  const startCall = useCallback((callType) => {
+    if (active?.type === 'dm') {
+      const partner = active?.members?.find((m) => m.id !== user?.id)
+      if (!partner) return
+      startCallTo(callType, partner)
+      return
+    }
+    if (active?.type === 'group') {
+      setGroupCallType(callType)
+      setShowGroupCallPicker(true)
+    }
+  }, [active, user?.id, startCallTo])
+
+  const startGroupMemberCall = useCallback((member, callType) => {
+    setShowGroupCallPicker(false)
+    startCallTo(callType, member)
+  }, [startCallTo])
 
   const acceptIncomingCall = () => {
     if (!incomingCall) return
@@ -1283,6 +1374,10 @@ export function ChatPage() {
   const dmPartner = active?.type === 'dm' ? active?.members?.find(m => m.id !== user?.id) : null
   const partnerPresence = dmPartner ? presence[dmPartner.id] : null
   const activeAvatar = active ? conversationAvatar(active, user?.id, avatarByUserId) : null
+  const groupCallMembers = useMemo(() => {
+    if (active?.type !== 'group') return []
+    return (active.members || []).filter((m) => m.id !== user?.id)
+  }, [active, user?.id])
 
   // ── Render ──────────────────────────────────────────────────────────────
   return (
@@ -1575,12 +1670,24 @@ export function ChatPage() {
                 <button type="button" className="md:hidden w-10 h-10 rounded-2xl flex items-center justify-center transition-all cursor-pointer hover:bg-[var(--bg-hover)]" onClick={() => setMobileSidebarOpen(true)} aria-label="Open sidebar">
                   <Menu className="w-4.5 h-4.5" />
                 </button>
-                {active.type === 'dm' && (
+                {(active.type === 'dm' || active.type === 'group') && (
                   <>
-                    <button onClick={() => startCall('audio')} className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer" aria-label="Audio call">
+                    <button
+                      type="button"
+                      onClick={() => startCall('audio')}
+                      disabled={active.type === 'group' && groupCallMembers.length === 0}
+                      className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label={active.type === 'group' ? 'Call a group member (voice)' : 'Audio call'}
+                    >
                       <Phone className="w-4.5 h-4.5" />
                     </button>
-                    <button onClick={() => startCall('video')} className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer" aria-label="Video call">
+                    <button
+                      type="button"
+                      onClick={() => startCall('video')}
+                      disabled={active.type === 'group' && groupCallMembers.length === 0}
+                      className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label={active.type === 'group' ? 'Call a group member (video)' : 'Video call'}
+                    >
                       <Video className="w-4.5 h-4.5" />
                     </button>
                   </>
@@ -1871,6 +1978,24 @@ export function ChatPage() {
           onRemoveMember={removeGroupMember}
           onMakeAdmin={makeGroupAdmin}
           onRemoveAdmin={removeGroupAdmin}
+          onCallMember={(member, callType) => {
+            setShowGroupInfo(false)
+            startGroupMemberCall(member, callType)
+          }}
+        />
+      </Modal>
+
+      <Modal
+        open={showGroupCallPicker && active?.type === 'group'}
+        title={groupCallType === 'video' ? 'Video call member' : 'Voice call member'}
+        onClose={() => setShowGroupCallPicker(false)}
+      >
+        <GroupCallPickerContent
+          members={groupCallMembers}
+          callType={groupCallType}
+          presence={presence}
+          avatarByUserId={avatarByUserId}
+          onCall={startGroupMemberCall}
         />
       </Modal>
 
