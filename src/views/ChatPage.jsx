@@ -359,7 +359,7 @@ function GroupCallPickerContent({ members, callType, presence, avatarByUserId, o
   return (
     <div className="space-y-4">
       <p className="text-sm text-[var(--text-muted)] px-1">
-        Choose a member for {label.toLowerCase()}. Group calls connect you to one member at a time.
+        Choose a member for a direct {label.toLowerCase()} from this group.
       </p>
       <div className="max-h-[320px] overflow-y-auto pr-1 space-y-2 custom-scrollbar">
         {members.map((m) => {
@@ -732,7 +732,7 @@ export function ChatPage() {
   const [activeCall, setActiveCall] = useState(null)
   const [incomingCall, setIncomingCall] = useState(null)
   const [showGroupCallPicker, setShowGroupCallPicker] = useState(false)
-  const [groupCallType, setGroupCallType] = useState('audio')
+  const [groupCallType] = useState('audio')
 
 
   const active = useMemo(() => conversations.find((c) => c.id === activeId) || null, [conversations, activeId])
@@ -1249,8 +1249,14 @@ export function ChatPage() {
       return
     }
     if (active?.type === 'group') {
-      setGroupCallType(callType)
-      setShowGroupCallPicker(true)
+      setActiveCall({
+        type: 'outgoing',
+        isGroup: true,
+        peerUsername: conversationTitle(active, user?.id),
+        groupName: conversationTitle(active, user?.id),
+        callType,
+        conversationId: active.id,
+      })
     }
   }, [active, user?.id, startCallTo])
 
@@ -1263,8 +1269,10 @@ export function ChatPage() {
     if (!incomingCall) return
     setActiveCall({
       type: 'incoming',
+      isGroup: !!incomingCall.isGroup,
       peerId: incomingCall.from,
       peerUsername: incomingCall.fromUsername,
+      groupName: incomingCall.groupName,
       callType: incomingCall.callType,
       offer: incomingCall.offer,
       conversationId: incomingCall.conversationId,
@@ -1677,7 +1685,7 @@ export function ChatPage() {
                       onClick={() => startCall('audio')}
                       disabled={active.type === 'group' && groupCallMembers.length === 0}
                       className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                      aria-label={active.type === 'group' ? 'Call a group member (voice)' : 'Audio call'}
+                      aria-label={active.type === 'group' ? 'Start group voice call' : 'Audio call'}
                     >
                       <Phone className="w-4.5 h-4.5" />
                     </button>
@@ -1686,7 +1694,7 @@ export function ChatPage() {
                       onClick={() => startCall('video')}
                       disabled={active.type === 'group' && groupCallMembers.length === 0}
                       className="w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-[var(--bg-hover)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                      aria-label={active.type === 'group' ? 'Call a group member (video)' : 'Video call'}
+                      aria-label={active.type === 'group' ? 'Start group video call' : 'Video call'}
                     >
                       <Video className="w-4.5 h-4.5" />
                     </button>
