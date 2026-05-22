@@ -8,6 +8,8 @@ const BG_COLORS = [
   '#264653', '#2a9d8f', '#e76f51', '#f4a261',
 ]
 
+const DEFAULT_TEXT_BG = '#1a1a2e'
+
 function absoluteUrl(url) {
   if (!url) return ''
   if (url.startsWith('http')) return url
@@ -31,7 +33,31 @@ function timeLeft(expiresAt) {
   return h > 0 ? `${h}h left` : `${m}m left`
 }
 
-// ── Status Ring (avatar wrapper) ─────────────────────────────────────────────
+function dedupeViewers(viewers) {
+  const map = new Map()
+  for (const viewer of viewers || []) {
+    if (!viewer) continue
+    const id = String(viewer.id || viewer._id || '').trim()
+    if (!id || id === 'undefined' || id === 'null') continue
+    if (!map.has(id)) {
+      map.set(id, {
+        id,
+        username: viewer.username || 'Unknown user',
+      })
+    }
+  }
+  return Array.from(map.values())
+}
+
+function findStatusLocation(groups, statusId) {
+  if (!statusId) return null
+  for (let gi = 0; gi < groups.length; gi++) {
+    const si = groups[gi].statuses.findIndex((s) => s.id === statusId)
+    if (si >= 0) return { groupIdx: gi, statusIdx: si }
+  }
+  return null
+}
+
 export function StatusRing({ hasUnviewed, hasAny, children, onClick }) {
   if (!hasAny) return children
   return (
@@ -49,67 +75,129 @@ export function StatusRing({ hasUnviewed, hasAny, children, onClick }) {
   )
 }
 
-// ── Status Viewer ─────────────────────────────────────────────────────────────
 export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialGroup = 0 }) {
   const [groupIdx, setGroupIdx] = useState(initialGroup)
   const [statusIdx, setStatusIdx] = useState(0)
   const [progress, setProgress] = useState(0)
+  const [mediaError, setMediaError] = useState(false)
   const timerRef = useRef(null)
+  const viewedRef = useRef(new Set())
+  const activeStatusIdRef = useRef(null)
   const DURATION = 5000
 
-  const group = groups[groupIdx]
-  const status = group?.statuses[statusIdx]
+  const safeGroupIdx = groups.length ? Math.min(Math.max(groupIdx, 0), groups.length - 1) : 0
+  const group = groups[safeGroupIdx]
+  const safeStatusIdx = group?.statuses?.length
+    ? Math.min(Math.max(statusIdx, 0), group.statuses.length - 1)
+    : 0
+  const status = group?.statuses?.[safeStatusIdx]
   const isOwn = group?.userId === myId
-  const viewers = status?.viewers || []
+  const viewers = dedupeViewers(status?.viewers)
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
 
   const advance = useCallback(() => {
-    if (statusIdx < group.statuses.length - 1) {
-      setStatusIdx(i => i + 1)
+    const g = groups[safeGroupIdx]
+    if (!g?.statuses?.length) {
+      onClose()
+      return
+    }
+    if (safeStatusIdx < g.statuses.length - 1) {
+      setStatusIdx((i) => i + 1)
       setProgress(0)
-    } else if (groupIdx < groups.length - 1) {
-      setGroupIdx(g => g + 1)
+      setMediaError(false)
+      return
+    }
+    if (safeGroupIdx < groups.length - 1) {
+      setGroupIdx((gi) => gi + 1)
       setStatusIdx(0)
       setProgress(0)
-    } else {
-      onClose()
+      setMediaError(false)
+      return
     }
-  }, [statusIdx, groupIdx, group, groups, onClose])
+    onClose()
+  }, [safeGroupIdx, safeStatusIdx, groups, onClose])
 
   useEffect(() => {
-    if (!status) return
-    onView?.(status.id)
+    if (!groups.length) {
+      onClose()
+      return
+    }
+    const trackedId = activeStatusIdRef.current
+    if (trackedId) {
+      const loc = findStatusLocation(groups, trackedId)
+      if (!loc) {
+        onClose()
+        return
+      }
+      if (loc.groupIdx !== groupIdx) setGroupIdx(loc.groupIdx)
+      if (loc.statusIdx !== statusIdx) setStatusIdx(loc.statusIdx)
+      return
+    }
+    if (groupIdx >= groups.length) {
+      setGroupIdx(Math.max(groups.length - 1, 0))
+      setStatusIdx(0)
+    }
+  }, [groups, groupIdx, statusIdx, onClose])
+
+  useEffect(() => {
+    if (status?.id) activeStatusIdRef.current = status.id
+  }, [status?.id])
+
+  useEffect(() => {
+    clearTimer()
+    if (!status?.id) return
+
+    setMediaError(false)
     setProgress(0)
+
+    if (!viewedRef.current.has(status.id)) {
+      viewedRef.current.add(status.id)
+      onView?.(status.id)
+    }
+
     const start = Date.now()
     timerRef.current = setInterval(() => {
       const elapsed = Date.now() - start
       const pct = Math.min((elapsed / DURATION) * 100, 100)
       setProgress(pct)
       if (pct >= 100) {
-        clearInterval(timerRef.current)
+        clearTimer()
         advance()
       }
     }, 50)
-    return () => clearInterval(timerRef.current)
-  }, [status?.id, groupIdx, statusIdx]) // eslint-disable-line
 
-  if (!group || !status) return null
+    return clearTimer
+  }, [status?.id, clearTimer, advance, onView])
+
+  useEffect(() => () => clearTimer(), [clearTimer])
+
+  if (!groups.length || !group || !status) return null
+
+  const textBg = status.type === 'text' ? (status.bgColor || DEFAULT_TEXT_BG) : '#000'
+  const hasContent = status.type === 'text'
+    ? Boolean(status.content?.trim())
+    : Boolean(status.content)
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm" onClick={onClose}>
       <div className="relative w-full max-w-sm h-[85vh] max-h-[700px] rounded-3xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
-        {/* Progress bars */}
         <div className="absolute top-0 left-0 right-0 z-20 flex gap-1 p-3">
           {group.statuses.map((s, i) => (
             <div key={s.id} className="flex-1 h-0.5 bg-white/30 rounded-full overflow-hidden">
               <div
                 className="h-full bg-white rounded-full transition-none"
-                style={{ width: i < statusIdx ? '100%' : i === statusIdx ? `${progress}%` : '0%' }}
+                style={{ width: i < safeStatusIdx ? '100%' : i === safeStatusIdx ? `${progress}%` : '0%' }}
               />
             </div>
           ))}
         </div>
 
-        {/* Header */}
         <div className="absolute top-6 left-0 right-0 z-20 flex items-center justify-between px-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white font-bold text-sm">
@@ -124,7 +212,7 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
             {isOwn && (
               <div className="flex items-center gap-1 text-white/70 text-xs">
                 <Eye className="w-3.5 h-3.5" />
-                <span>{status.viewCount}</span>
+                <span>{viewers.length}</span>
               </div>
             )}
             {isOwn && (
@@ -142,24 +230,39 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
           </div>
         </div>
 
-        {/* Content */}
-        <div className="w-full h-full flex items-center justify-center" style={{ background: status.type === 'text' ? status.bgColor : '#000' }}>
-          {status.type === 'text' && (
+        <div className="w-full h-full flex items-center justify-center" style={{ background: textBg }}>
+          {!hasContent || mediaError ? (
+            <div className="px-8 text-center text-white/70">
+              <p className="text-sm font-medium">
+                {!hasContent ? 'This status is no longer available' : 'Could not load this status'}
+              </p>
+            </div>
+          ) : status.type === 'text' ? (
             <div className="px-8 text-center">
               <p className="text-white text-2xl font-bold leading-relaxed">{status.content}</p>
             </div>
-          )}
-          {status.type === 'image' && (
-            <img src={absoluteUrl(status.content)} alt="" className="w-full h-full object-contain" />
-          )}
-          {status.type === 'video' && (
-            <video src={absoluteUrl(status.content)} autoPlay muted loop className="w-full h-full object-contain" />
-          )}
+          ) : status.type === 'image' ? (
+            <img
+              src={absoluteUrl(status.content)}
+              alt=""
+              className="w-full h-full object-contain"
+              onError={() => setMediaError(true)}
+            />
+          ) : status.type === 'video' ? (
+            <video
+              src={absoluteUrl(status.content)}
+              autoPlay
+              muted
+              playsInline
+              loop
+              className="w-full h-full object-contain"
+              onError={() => setMediaError(true)}
+            />
+          ) : null}
         </div>
 
-        {/* Caption */}
-        {status.caption && (
-          <div className="absolute bottom-0 left-0 right-0 z-20 px-6 py-4 bg-gradient-to-t from-black/80 to-transparent">
+        {status.caption && !mediaError && (
+          <div className={`absolute left-0 right-0 z-20 px-6 py-4 bg-gradient-to-t from-black/80 to-transparent ${isOwn ? 'bottom-24' : 'bottom-0'}`}>
             <p className="text-white text-sm font-medium">{status.caption}</p>
           </div>
         )}
@@ -174,40 +277,72 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
               <span>{viewers.length}</span>
             </div>
             <div className="mt-2 max-h-20 overflow-y-auto text-xs text-white/75">
-              {viewers.length > 0 ? viewers.map((viewer) => (
-                <div key={viewer.id} className="py-0.5 truncate">{viewer.username}</div>
-              )) : (
+              {viewers.length > 0 ? (
+                viewers.map((viewer) => (
+                  <div key={viewer.id} className="py-0.5 truncate">
+                    {viewer.username}
+                  </div>
+                ))
+              ) : (
                 <div className="py-0.5 italic">No views yet</div>
               )}
             </div>
           </div>
         )}
 
-        {/* Navigation */}
         <button
           type="button"
           className="absolute left-0 top-0 bottom-0 w-1/3 z-10"
           onClick={() => {
-            if (statusIdx > 0) { setStatusIdx(i => i - 1); setProgress(0) }
-            else if (groupIdx > 0) { setGroupIdx(g => g - 1); setStatusIdx(0); setProgress(0) }
+            clearTimer()
+            if (safeStatusIdx > 0) {
+              setStatusIdx((i) => i - 1)
+              setProgress(0)
+              setMediaError(false)
+            } else if (safeGroupIdx > 0) {
+              setGroupIdx((g) => g - 1)
+              setStatusIdx(0)
+              setProgress(0)
+              setMediaError(false)
+            }
           }}
         />
         <button
           type="button"
           className="absolute right-0 top-0 bottom-0 w-1/3 z-10"
-          onClick={advance}
+          onClick={() => {
+            clearTimer()
+            advance()
+          }}
         />
 
-        {/* Group navigation arrows */}
-        {groupIdx > 0 && (
-          <button type="button" onClick={() => { setGroupIdx(g => g - 1); setStatusIdx(0); setProgress(0) }}
-            className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-all">
+        {safeGroupIdx > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              clearTimer()
+              setGroupIdx((g) => g - 1)
+              setStatusIdx(0)
+              setProgress(0)
+              setMediaError(false)
+            }}
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-all"
+          >
             <ChevronLeft className="w-4 h-4" />
           </button>
         )}
-        {groupIdx < groups.length - 1 && (
-          <button type="button" onClick={() => { setGroupIdx(g => g + 1); setStatusIdx(0); setProgress(0) }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-all">
+        {safeGroupIdx < groups.length - 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              clearTimer()
+              setGroupIdx((g) => g + 1)
+              setStatusIdx(0)
+              setProgress(0)
+              setMediaError(false)
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-all"
+          >
             <ChevronRight className="w-4 h-4" />
           </button>
         )}
@@ -216,7 +351,6 @@ export function StatusViewer({ groups, myId, onClose, onView, onDelete, initialG
   )
 }
 
-// ── Status Creator ────────────────────────────────────────────────────────────
 export function StatusCreator({ onClose, onPost, api }) {
   const [type, setType] = useState('text')
   const [text, setText] = useState('')
@@ -253,7 +387,6 @@ export function StatusCreator({ onClose, onPost, api }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={onClose}>
       <div className="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-[var(--border)] bg-[var(--bg-elevated)]" onClick={e => e.stopPropagation()}>
-        {/* Preview */}
         <div className="h-64 flex items-center justify-center relative" style={{ background: type === 'text' ? bgColor : '#111' }}>
           {type === 'text' && (
             <p className="text-white text-xl font-bold px-8 text-center">{text || 'Your status text...'}</p>
@@ -262,7 +395,7 @@ export function StatusCreator({ onClose, onPost, api }) {
             <img src={absoluteUrl(fileUrl)} alt="" className="w-full h-full object-contain" />
           )}
           {type === 'video' && fileUrl && (
-            <video src={absoluteUrl(fileUrl)} muted loop autoPlay className="w-full h-full object-contain" />
+            <video src={absoluteUrl(fileUrl)} muted loop autoPlay playsInline className="w-full h-full object-contain" />
           )}
           {uploading && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/50">
@@ -275,7 +408,6 @@ export function StatusCreator({ onClose, onPost, api }) {
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Type tabs */}
           <div className="flex gap-2">
             {['text', 'image', 'video'].map(t => (
               <button key={t} type="button" onClick={() => setType(t)}
