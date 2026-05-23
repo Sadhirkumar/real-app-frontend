@@ -64,7 +64,7 @@ export function Modal({ open, title, children, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden pop-in"
+        className="relative w-full max-w-lg max-h-[calc(100vh-2rem)] rounded-2xl shadow-2xl overflow-hidden pop-in flex flex-col"
         style={{
           background: 'var(--bg-elevated)',
           border: '1px solid var(--border)',
@@ -90,7 +90,7 @@ export function Modal({ open, title, children, onClose }) {
         </div>
 
         {/* Content */}
-        <div className="p-5">{children}</div>
+        <div className="p-5 overflow-y-auto custom-scrollbar min-h-0">{children}</div>
       </div>
     </div>
   )

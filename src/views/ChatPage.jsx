@@ -2073,7 +2073,7 @@ export function ChatPage() {
                       placeholder="Search users by name..."
                       className="w-full h-12 bg-[var(--input-bg)] rounded-2xl pl-12 pr-4 text-sm font-bold border border-[var(--border)] focus:border-[var(--accent)] transition-all outline-none" />
             </div>
-            <div className="max-h-[300px] overflow-y-auto pr-2 space-y-1 custom-scrollbar">
+            <div className="max-h-[min(300px,50vh)] overflow-y-auto overscroll-contain pr-2 space-y-1 custom-scrollbar [scrollbar-gutter:stable]">
                {contacts.map(c => (
                   <button key={c.id} onClick={() => createDmWith(c.username)} 
                           className="w-full p-3 rounded-2xl flex items-center gap-4 hover:bg-[var(--bg-hover)] transition-all cursor-pointer text-left">
