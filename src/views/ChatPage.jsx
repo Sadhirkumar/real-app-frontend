@@ -1663,37 +1663,50 @@ export function ChatPage() {
               {/* My status */}
               <div className="px-2 py-1">
                 <div className="text-[10px] font-bold tracking-widest text-[var(--text-muted)] uppercase mb-2 pl-1">My status</div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ownStatusGroup = statusGroupByUserId[user?.id]
-                    if (ownStatusGroup) openStatusViewer(ownStatusGroup.idx)
-                    else setShowStatusCreator(true)
-                  }}
-                  className="w-full p-3 rounded-2xl flex items-center gap-3 hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
-                >
-                  <div className="relative">
-                    <Avatar
-                      name={user?.username}
-                      src={myAvatar}
-                      size="md"
-                      hasStatus={userHasStatus(user?.id)}
-                      hasUnviewedStatus={false}
-                      onClick={(e) => handleAvatarActivate(e, { src: myAvatar, name: user?.username, userId: user?.id })}
-                    />
-                    {!userHasStatus(user?.id) && (
-                      <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--accent)] flex items-center justify-center border-2 border-[var(--sidebar-bg)]">
-                        <Plus className="w-2.5 h-2.5 text-white" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="text-sm font-semibold">My status</div>
-                    <div className="text-xs text-[var(--text-muted)]">
-                      {userHasStatus(user?.id) ? `${statusGroupByUserId[user?.id]?.statuses?.length} update(s)` : 'Tap to add status update'}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ownStatusGroup = statusGroupByUserId[user?.id]
+                      if (ownStatusGroup) openStatusViewer(ownStatusGroup.idx)
+                      else setShowStatusCreator(true)
+                    }}
+                    className="flex-1 min-w-0 p-3 rounded-2xl flex items-center gap-3 hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+                  >
+                    <div className="relative">
+                      <Avatar
+                        name={user?.username}
+                        src={myAvatar}
+                        size="md"
+                        hasStatus={userHasStatus(user?.id)}
+                        hasUnviewedStatus={false}
+                        onClick={(e) => handleAvatarActivate(e, { src: myAvatar, name: user?.username, userId: user?.id })}
+                      />
+                      {!userHasStatus(user?.id) && (
+                        <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--accent)] flex items-center justify-center border-2 border-[var(--sidebar-bg)]">
+                          <Plus className="w-2.5 h-2.5 text-white" />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                </button>
+                    <div className="flex-1 min-w-0 text-left">
+                      <div className="text-sm font-semibold">My status</div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        {userHasStatus(user?.id) ? `${statusGroupByUserId[user?.id]?.statuses?.length} update(s)` : 'Tap to add status update'}
+                      </div>
+                    </div>
+                  </button>
+                  {userHasStatus(user?.id) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowStatusCreator(true)}
+                      className="w-11 h-11 rounded-2xl bg-[var(--accent)] text-white flex items-center justify-center shadow-lg hover:bg-[var(--accent-hover)] active:scale-95 transition-all cursor-pointer"
+                      aria-label="Add another status update"
+                      title="Add another status update"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Contacts statuses */}
